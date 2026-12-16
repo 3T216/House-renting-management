@@ -29,12 +29,14 @@ export default function Sidebar() {
     { to: '/landlord/utilities', label: 'Ghi số điện nước', icon: Zap },
     { to: '/landlord/invoices', label: 'Hóa đơn tiền phòng', icon: Receipt },
     { to: '/landlord/feedbacks', label: 'Xử lý phản ánh', icon: MessageSquareWarning },
+    { to: '/profile', label: 'Thông tin cá nhân', icon: User },
   ];
 
   const tenantLinks = [
     { to: '/tenant/portal', label: 'Thông tin phòng tôi', icon: Home },
     { to: '/tenant/invoices', label: 'Hóa đơn & Nộp tiền', icon: Receipt },
     { to: '/tenant/feedbacks', label: 'Gửi phản ánh sự cố', icon: MessageSquareWarning },
+    { to: '/profile', label: 'Thông tin cá nhân', icon: User },
   ];
 
   const links = isLandlord ? landlordLinks : tenantLinks;
@@ -73,18 +75,24 @@ export default function Sidebar() {
 
       <div className="sidebar-footer">
         <div className="user-snippet">
-          <img
-            src={user?.avatarUrl || `https://api.dicebear.com/7.x/initials/svg?seed=${user?.fullName || 'User'}`}
-            alt={user?.fullName}
-            className="avatar"
-          />
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <p style={{ fontSize: '13px', fontWeight: 600, color: '#ffffff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              {user?.fullName}
-            </p>
-            <p style={{ fontSize: '11px', color: '#94a3b8' }}>
-              {isLandlord ? 'Chủ nhà trọ' : 'Khách thuê'}
-            </p>
+          <div
+            onClick={() => navigate('/profile')}
+            title="Xem & chỉnh sửa thông tin cá nhân"
+            style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: 1, minWidth: 0, cursor: 'pointer' }}
+          >
+            <img
+              src={user?.avatarUrl || `https://api.dicebear.com/7.x/initials/svg?seed=${user?.fullName || 'User'}`}
+              alt={user?.fullName}
+              className="avatar"
+            />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <p style={{ fontSize: '13px', fontWeight: 600, color: '#ffffff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {user?.fullName}
+              </p>
+              <p style={{ fontSize: '11px', color: '#94a3b8' }}>
+                {isLandlord ? 'Chủ nhà trọ' : 'Khách thuê'}
+              </p>
+            </div>
           </div>
           <button
             onClick={handleLogout}
