@@ -21,6 +21,9 @@ import Feedbacks from './pages/landlord/Feedbacks';
 // Tenant Pages
 import TenantPortal from './pages/tenant/TenantPortal';
 
+// Shared Pages
+import Profile from './pages/Profile';
+
 const ProtectedLayout = ({ children, title }) => {
   const { user } = useAuth();
 
@@ -160,6 +163,16 @@ function AppRoutes() {
               <TenantPortal />
             </ProtectedLayout>
           </RoleRoute>
+        }
+      />
+
+      {/* Shared Profile Route */}
+      <Route
+        path="/profile"
+        element={
+          <ProtectedLayout title="Hồ Sơ Cá Nhân & Bảo Mật">
+            <Profile />
+          </ProtectedLayout>
         }
       />
 
