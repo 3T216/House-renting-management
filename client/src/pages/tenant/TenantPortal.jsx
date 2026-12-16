@@ -19,6 +19,10 @@ export default function TenantPortal({ section = 'room' }) {
   const [fbSubmitting, setFbSubmitting] = useState(false);
   const [fbSuccess, setFbSuccess] = useState(false);
 
+  // Phản hồi trực tiếp trong lịch sử
+  const [replyInputs, setReplyInputs] = useState({});
+  const [replySubmittingId, setReplySubmittingId] = useState(null);
+
   const activeContract = user?.contracts?.[0];
   const room = activeContract?.room;
 
@@ -64,6 +68,23 @@ export default function TenantPortal({ section = 'room' }) {
       alert(err.response?.data?.message || 'Lỗi khi gửi phản ánh.');
     } finally {
       setFbSubmitting(false);
+    }
+  };
+
+  const handleSendReply = async (feedbackId, e) => {
+    e.preventDefault();
+    const content = (replyInputs[feedbackId] || '').trim();
+    if (!content) return;
+
+    setReplySubmittingId(feedbackId);
+    try {
+      await api.post(`/feedbacks/${feedbackId}/messages`, { content });
+      setReplyInputs((prev) => ({ ...prev, [feedbackId]: '' }));
+      await fetchData();
+    } catch (err) {
+      alert(err.response?.data?.message || 'Lỗi khi gửi phản hồi.');
+    } finally {
+      setReplySubmittingId(null);
     }
   };
 
@@ -357,38 +378,103 @@ export default function TenantPortal({ section = 'room' }) {
             <Clock size={20} color="#0ea5e9" /> Lịch Sử Yêu Cầu Của Bạn
           </h2>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', maxHeight: '360px', overflowY: 'auto' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', maxHeight: '520px', overflowY: 'auto' }}>
             {feedbacks.length === 0 ? (
               <p style={{ color: '#94a3b8', fontSize: '13px', textAlign: 'center', padding: '30px' }}>
                 Bạn chưa gửi yêu cầu nào.
               </p>
             ) : (
-              feedbacks.map((fb) => (
-                <div key={fb.id} style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '14px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '6px' }}>
-                    <strong style={{ fontSize: '14px', color: '#0f172a' }}>{fb.title}</strong>
-                    {fb.status === 'RESOLVED' ? (
-                      <span className="badge badge-paid">Đã xử lý xong</span>
-                    ) : fb.status === 'IN_PROGRESS' ? (
-                      <span className="badge badge-pending">Đang sửa chữa</span>
-                    ) : (
-                      <span className="badge badge-unpaid">Chờ tiếp nhận</span>
-                    )}
-                  </div>
-                  <p style={{ fontSize: '13px', color: '#475569', marginBottom: '8px' }}>{fb.content}</p>
+              feedbacks.map((fb) => {
+                const hasReplies = Boolean(fb.landlordReply) || (fb.replies && fb.replies.length > 0);
 
-                  {fb.landlordReply && (
-                    <div style={{ background: '#eef2ff', padding: '8px 12px', borderRadius: '6px', fontSize: '12px', borderLeft: '3px solid #4f46e5' }}>
-                      <strong style={{ color: '#4338ca' }}>Chủ trọ phản hồi:</strong>
-                      <p style={{ color: '#1e1b4b', marginTop: '2px' }}>{fb.landlordReply}</p>
+                return (
+                  <div key={fb.id} style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '14px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '6px' }}>
+                      <strong style={{ fontSize: '14px', color: '#0f172a' }}>{fb.title}</strong>
+                      {fb.status === 'RESOLVED' ? (
+                        <span className="badge badge-paid">Đã xử lý xong</span>
+                      ) : fb.status === 'IN_PROGRESS' ? (
+                        <span className="badge badge-pending">Đang sửa chữa</span>
+                      ) : (
+                        <span className="badge badge-unpaid">Chờ tiếp nhận</span>
+                      )}
                     </div>
-                  )}
+                    <p style={{ fontSize: '13px', color: '#475569', marginBottom: '8px' }}>{fb.content}</p>
 
-                  <span style={{ fontSize: '11px', color: '#94a3b8', display: 'block', marginTop: '8px' }}>
-                    Gửi lúc: {new Date(fb.createdAt).toLocaleDateString('vi-VN')}
-                  </span>
-                </div>
-              ))
+                    {/* Hiển thị phản hồi cũ (dữ liệu seed chưa có trong bảng replies) */}
+                    {(!fb.replies || fb.replies.length === 0) && fb.landlordReply && (
+                      <div style={{ background: '#eef2ff', padding: '8px 12px', borderRadius: '6px', fontSize: '12px', borderLeft: '3px solid #4f46e5', marginBottom: '8px' }}>
+                        <strong style={{ color: '#4338ca' }}>Chủ trọ phản hồi:</strong>
+                        <p style={{ color: '#1e1b4b', marginTop: '2px' }}>{fb.landlordReply}</p>
+                      </div>
+                    )}
+
+                    {/* Luồng trao đổi trực tiếp */}
+                    {fb.replies && fb.replies.length > 0 && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '10px' }}>
+                        {fb.replies.map((rep) => {
+                          const isLandlordReply = rep.user?.role === 'LANDLORD';
+                          return (
+                            <div
+                              key={rep.id}
+                              style={{
+                                background: isLandlordReply ? '#eef2ff' : '#ffffff',
+                                padding: '8px 12px',
+                                borderRadius: '8px',
+                                fontSize: '12px',
+                                border: isLandlordReply ? '1px solid #c7d2fe' : '1px solid #e2e8f0',
+                                borderLeft: `3px solid ${isLandlordReply ? '#4f46e5' : '#0ea5e9'}`,
+                              }}
+                            >
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2px' }}>
+                                <strong style={{ color: isLandlordReply ? '#4338ca' : '#0369a1' }}>
+                                  {isLandlordReply ? 'Chủ trọ' : 'Bạn'}
+                                </strong>
+                                <span style={{ fontSize: '10px', color: '#94a3b8' }}>
+                                  {new Date(rep.createdAt).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}
+                                </span>
+                              </div>
+                              <p style={{ color: '#1e293b' }}>{rep.content}</p>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {/* Form phản hồi trực tiếp khi đã có phản hồi */}
+                    {hasReplies && (
+                      <form
+                        onSubmit={(e) => handleSendReply(fb.id, e)}
+                        style={{ display: 'flex', gap: '8px', marginTop: '8px' }}
+                      >
+                        <input
+                          type="text"
+                          className="form-input"
+                          style={{ padding: '7px 11px', fontSize: '12px' }}
+                          placeholder="Phản hồi trực tiếp lại cho chủ trọ..."
+                          value={replyInputs[fb.id] || ''}
+                          onChange={(e) =>
+                            setReplyInputs((prev) => ({ ...prev, [fb.id]: e.target.value }))
+                          }
+                        />
+                        <button
+                          type="submit"
+                          disabled={replySubmittingId === fb.id || !(replyInputs[fb.id] || '').trim()}
+                          className="btn btn-primary btn-sm"
+                          style={{ whiteSpace: 'nowrap', fontSize: '12px' }}
+                        >
+                          <Send size={13} />
+                          {replySubmittingId === fb.id ? 'Đang gửi' : 'Gửi'}
+                        </button>
+                      </form>
+                    )}
+
+                    <span style={{ fontSize: '11px', color: '#94a3b8', display: 'block', marginTop: '8px' }}>
+                      Gửi lúc: {new Date(fb.createdAt).toLocaleDateString('vi-VN')}
+                    </span>
+                  </div>
+                );
+              })
             )}
           </div>
         </div>

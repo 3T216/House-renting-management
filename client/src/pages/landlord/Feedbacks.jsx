@@ -111,10 +111,35 @@ export default function Feedbacks() {
                     <span>• {new Date(fb.createdAt).toLocaleDateString('vi-VN')}</span>
                   </div>
 
-                  {fb.landlordReply && (
+                  {(!fb.replies || fb.replies.length === 0) && fb.landlordReply && (
                     <div style={{ background: '#f8fafc', borderLeft: '3px solid #4f46e5', padding: '8px 12px', borderRadius: '4px', fontSize: '12px', marginTop: '10px' }}>
                       <strong style={{ color: '#4f46e5' }}>Phản hồi của bạn:</strong>
                       <p style={{ color: '#334155', marginTop: '2px' }}>{fb.landlordReply}</p>
+                    </div>
+                  )}
+
+                  {fb.replies && fb.replies.length > 0 && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '10px' }}>
+                      {fb.replies.map((rep) => {
+                        const isLandlordReply = rep.user?.role === 'LANDLORD';
+                        return (
+                          <div
+                            key={rep.id}
+                            style={{
+                              background: isLandlordReply ? '#eef2ff' : '#f8fafc',
+                              borderLeft: `3px solid ${isLandlordReply ? '#4f46e5' : '#0ea5e9'}`,
+                              padding: '8px 12px',
+                              borderRadius: '4px',
+                              fontSize: '12px',
+                            }}
+                          >
+                            <strong style={{ color: isLandlordReply ? '#4f46e5' : '#0369a1' }}>
+                              {isLandlordReply ? 'Bạn' : fb.user?.fullName || 'Khách thuê'}:
+                            </strong>
+                            <p style={{ color: '#334155', marginTop: '2px' }}>{rep.content}</p>
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
                 </div>

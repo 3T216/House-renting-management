@@ -20,6 +20,12 @@ export const getFeedbacks = async (req, res) => {
       include: {
         room: { select: { roomCode: true, floor: true } },
         user: { select: { fullName: true, phone: true, avatarUrl: true } },
+        replies: {
+          orderBy: { createdAt: 'asc' },
+          include: {
+            user: { select: { id: true, fullName: true, role: true } },
+          },
+        },
       },
     });
 
@@ -107,6 +113,17 @@ export const replyFeedback = async (req, res) => {
         },
       });
 
+      // Lưu vào lịch sử trao đổi nếu chủ trọ có nội dung phản hồi
+      if (landlordReply && landlordReply.trim()) {
+        await tx.feedbackReply.create({
+          data: {
+            feedbackId: feedback.id,
+            userId: req.user.id,
+            content: landlordReply.trim(),
+          },
+        });
+      }
+
       // Thông báo cho khách thuê
       await tx.notification.create({
         data: {
@@ -128,5 +145,83 @@ export const replyFeedback = async (req, res) => {
   } catch (error) {
     console.error('Lỗi khi trả lời phản ánh:', error);
     return res.status(500).json({ message: 'Lỗi khi cập nhật phản ánh.' });
+  }
+};
+
+export const addFeedbackMessage = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { content } = req.body;
+
+    if (!content || !content.trim()) {
+      return res.status(400).json({ message: 'Vui lòng nhập nội dung phản hồi.' });
+    }
+
+    const feedback = await prisma.feedback.findUnique({
+      where: { id: parseInt(id) },
+      include: { room: true },
+    });
+
+    if (!feedback) {
+      return res.status(404).json({ message: 'Không tìm thấy phản ánh này.' });
+    }
+
+    if (req.user.role !== 'LANDLORD' && feedback.userId !== req.user.id) {
+      return res.status(403).json({ message: 'Bạn không có quyền phản hồi yêu cầu này.' });
+    }
+
+    const trimmedContent = content.trim();
+
+    const reply = await prisma.$transaction(async (tx) => {
+      const created = await tx.feedbackReply.create({
+        data: {
+          feedbackId: feedback.id,
+          userId: req.user.id,
+          content: trimmedContent,
+        },
+        include: {
+          user: { select: { id: true, fullName: true, role: true } },
+        },
+      });
+
+      if (req.user.role === 'LANDLORD') {
+        await tx.feedback.update({
+          where: { id: feedback.id },
+          data: { landlordReply: trimmedContent },
+        });
+        await tx.notification.create({
+          data: {
+            senderId: req.user.id,
+            receiverId: feedback.userId,
+            title: 'Chủ trọ đã phản hồi yêu cầu',
+            content: `Phản hồi mới cho "${feedback.title}": ${trimmedContent}`,
+            type: 'ANNOUNCEMENT',
+          },
+        });
+      } else {
+        const landlord = await tx.user.findFirst({ where: { role: 'LANDLORD' } });
+        if (landlord) {
+          await tx.notification.create({
+            data: {
+              senderId: req.user.id,
+              receiverId: landlord.id,
+              title: `Phản hồi mới từ phòng ${feedback.room.roomCode}`,
+              content: `${req.user.fullName} đã trả lời trong "${feedback.title}": ${trimmedContent}`,
+              type: 'ALERT',
+            },
+          });
+        }
+      }
+
+      return created;
+    });
+
+    return res.status(201).json({
+      message: 'Đã gửi phản hồi!',
+      reply,
+    });
+  } catch (error) {
+    console.error('Lỗi khi gửi tin nhắn phản ánh:', error);
+    return res.status(500).json({ message: 'Lỗi khi gửi phản hồi.' });
   }
 };
