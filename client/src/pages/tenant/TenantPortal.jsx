@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { Home, Receipt, QrCode, AlertCircle, CheckCircle2, Send, Clock, Sparkles } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Home, Receipt, QrCode, AlertCircle, CheckCircle2, Send, Clock, FileText, ArrowRight } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
 import VietQrModal from '../../components/VietQrModal';
 
-export default function TenantPortal() {
+export default function TenantPortal({ section = 'room' }) {
   const { user } = useAuth();
   const [invoices, setInvoices] = useState([]);
   const [feedbacks, setFeedbacks] = useState([]);
@@ -67,56 +68,149 @@ export default function TenantPortal() {
   };
 
   if (loading) {
-    return <div style={{ padding: '40px', textAlign: 'center', color: '#64748b' }}>Đang nạp thông tin cá nhân...</div>;
+    return <div style={{ padding: '40px', textAlign: 'center', color: '#64748b' }}>Đang nạp dữ liệu...</div>;
   }
+
+  const unpaidCount = invoices.filter((inv) => inv.status === 'UNPAID' || inv.status === 'OVERDUE').length;
+  const openFeedbackCount = feedbacks.filter((fb) => fb.status !== 'RESOLVED').length;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '28px' }}>
-      {/* Banner chào mừng & Thông tin phòng */}
-      <div
-        style={{
-          background: 'linear-gradient(135deg, #1e1b4b 0%, #312e81 100%)',
-          borderRadius: '16px',
-          padding: '28px 32px',
-          color: '#ffffff',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: '20px',
-          boxShadow: '0 10px 25px -5px rgba(49, 46, 129, 0.4)',
-        }}
-      >
-        <div>
-          <span style={{ fontSize: '13px', background: 'rgba(255,255,255,0.15)', padding: '4px 10px', borderRadius: '20px', fontWeight: 600 }}>
-            Cổng Dành Cho Người Thuê
-          </span>
-          <h2 style={{ fontSize: '26px', fontWeight: 800, marginTop: '8px' }}>
-            Xin chào, {user?.fullName}!
-          </h2>
-          <p style={{ color: '#c7d2fe', fontSize: '14px', marginTop: '4px' }}>
-            {room ? (
-              <>Bạn đang thuê <strong>Phòng {room.roomCode}</strong> (Tầng {room.floor} - {room.area} m²)</>
-            ) : (
-              'Bạn chưa có hợp đồng thuê phòng nào đang hoạt động.'
-            )}
-          </p>
-        </div>
-
-        {room && (
-          <div style={{ background: 'rgba(255, 255, 255, 0.1)', padding: '14px 20px', borderRadius: '12px', textAlign: 'right' }}>
-            <span style={{ fontSize: '12px', color: '#cbd5e1' }}>Tiền phòng thỏa thuận:</span>
-            <div style={{ fontSize: '22px', fontWeight: 800, color: '#38bdf8' }}>
-              {Number(activeContract?.monthlyRent).toLocaleString('vi-VN')} đ<span style={{ fontSize: '12px', color: '#cbd5e1' }}>/tháng</span>
+      {/* Mục 1: Thông tin phòng tôi */}
+      {section === 'room' && (
+        <>
+          <div
+            style={{
+              background: 'linear-gradient(135deg, #1e1b4b 0%, #312e81 100%)',
+              borderRadius: '16px',
+              padding: '28px 32px',
+              color: '#ffffff',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '20px',
+              boxShadow: '0 10px 25px -5px rgba(49, 46, 129, 0.4)',
+            }}
+          >
+            <div>
+              <span style={{ fontSize: '13px', background: 'rgba(255,255,255,0.15)', padding: '4px 10px', borderRadius: '20px', fontWeight: 600 }}>
+                Cổng Dành Cho Người Thuê
+              </span>
+              <h2 style={{ fontSize: '26px', fontWeight: 800, marginTop: '8px' }}>
+                Xin chào, {user?.fullName}!
+              </h2>
+              <p style={{ color: '#c7d2fe', fontSize: '14px', marginTop: '4px' }}>
+                {room ? (
+                  <>Bạn đang thuê <strong>Phòng {room.roomCode}</strong> (Tầng {room.floor} - {room.area} m²)</>
+                ) : (
+                  'Bạn chưa có hợp đồng thuê phòng nào đang hoạt động.'
+                )}
+              </p>
             </div>
-            <span style={{ fontSize: '11px', color: '#a5b4fc' }}>
-              Hợp đồng đến: {new Date(activeContract?.endDate).toLocaleDateString('vi-VN')}
-            </span>
-          </div>
-        )}
-      </div>
 
-      {/* Phần 1: Hóa đơn của tôi */}
+            {room && (
+              <div style={{ background: 'rgba(255, 255, 255, 0.1)', padding: '14px 20px', borderRadius: '12px', textAlign: 'right' }}>
+                <span style={{ fontSize: '12px', color: '#cbd5e1' }}>Tiền phòng thỏa thuận:</span>
+                <div style={{ fontSize: '22px', fontWeight: 800, color: '#38bdf8' }}>
+                  {Number(activeContract?.monthlyRent).toLocaleString('vi-VN')} đ<span style={{ fontSize: '12px', color: '#cbd5e1' }}>/tháng</span>
+                </div>
+                <span style={{ fontSize: '11px', color: '#a5b4fc' }}>
+                  Hợp đồng đến: {new Date(activeContract?.endDate).toLocaleDateString('vi-VN')}
+                </span>
+              </div>
+            )}
+          </div>
+
+          {/* Tóm tắt nhanh & Chi tiết hợp đồng */}
+          <div className="grid-cols-3">
+            <div className="stat-card">
+              <div>
+                <p className="stat-label">Phòng đang thuê</p>
+                <p className="stat-value">{room ? room.roomCode : 'Chưa có'}</p>
+                <p style={{ fontSize: '12px', color: '#64748b', marginTop: '6px' }}>
+                  {room ? `Tầng ${room.floor} • ${room.area} m² • Tối đa ${room.maxOccupants || 2} người` : 'Liên hệ chủ trọ để gán hợp đồng'}
+                </p>
+              </div>
+              <div className="stat-icon" style={{ background: '#eef2ff', color: '#4f46e5' }}>
+                <Home size={22} />
+              </div>
+            </div>
+
+            <div className="stat-card">
+              <div>
+                <p className="stat-label">Hóa đơn cần thanh toán</p>
+                <p className="stat-value" style={{ color: unpaidCount > 0 ? '#ef4444' : '#10b981' }}>
+                  {unpaidCount}
+                </p>
+                <Link
+                  to="/tenant/invoices"
+                  style={{ fontSize: '12px', color: '#4f46e5', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '4px', marginTop: '6px' }}
+                >
+                  Xem hóa đơn & nộp tiền <ArrowRight size={13} />
+                </Link>
+              </div>
+              <div className="stat-icon" style={{ background: '#fef3c7', color: '#d97706' }}>
+                <Receipt size={22} />
+              </div>
+            </div>
+
+            <div className="stat-card">
+              <div>
+                <p className="stat-label">Phản ánh đang xử lý</p>
+                <p className="stat-value">{openFeedbackCount}</p>
+                <Link
+                  to="/tenant/feedbacks"
+                  style={{ fontSize: '12px', color: '#4f46e5', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '4px', marginTop: '6px' }}
+                >
+                  Gửi phản ánh sự cố <ArrowRight size={13} />
+                </Link>
+              </div>
+              <div className="stat-icon" style={{ background: '#e0f2fe', color: '#0284c7' }}>
+                <AlertCircle size={22} />
+              </div>
+            </div>
+          </div>
+
+          {activeContract && (
+            <div className="card">
+              <div className="card-header">
+                <h2 className="card-title">
+                  <FileText size={20} color="#4f46e5" /> Thông Tin Hợp Đồng Thuê Phòng
+                </h2>
+                <span className="badge badge-paid">Đang hiệu lực</span>
+              </div>
+              <div className="grid-cols-4">
+                <div>
+                  <span style={{ fontSize: '12px', color: '#64748b' }}>Mã phòng</span>
+                  <p style={{ fontWeight: 700, fontSize: '15px', marginTop: '4px' }}>{room?.roomCode}</p>
+                </div>
+                <div>
+                  <span style={{ fontSize: '12px', color: '#64748b' }}>Ngày bắt đầu</span>
+                  <p style={{ fontWeight: 700, fontSize: '15px', marginTop: '4px' }}>
+                    {new Date(activeContract.startDate).toLocaleDateString('vi-VN')}
+                  </p>
+                </div>
+                <div>
+                  <span style={{ fontSize: '12px', color: '#64748b' }}>Ngày kết thúc</span>
+                  <p style={{ fontWeight: 700, fontSize: '15px', marginTop: '4px' }}>
+                    {new Date(activeContract.endDate).toLocaleDateString('vi-VN')}
+                  </p>
+                </div>
+                <div>
+                  <span style={{ fontSize: '12px', color: '#64748b' }}>Tiền cọc</span>
+                  <p style={{ fontWeight: 700, fontSize: '15px', marginTop: '4px', color: '#4f46e5' }}>
+                    {Number(activeContract.depositAmount || 0).toLocaleString('vi-VN')} đ
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+
+      {/* Mục 2: Hóa đơn & Nộp tiền */}
+      {section === 'invoices' && (
       <div className="card">
         <div className="card-header">
           <h2 className="card-title">
@@ -194,8 +288,10 @@ export default function TenantPortal() {
           </table>
         </div>
       </div>
+      )}
 
-      {/* Phần 2: Gửi phản ánh / Báo hỏng thiết bị */}
+      {/* Mục 3: Gửi phản ánh / Báo hỏng thiết bị */}
+      {section === 'feedbacks' && (
       <div className="grid-cols-2">
         {/* Cột 1: Form báo sự cố */}
         <div className="card">
@@ -297,6 +393,7 @@ export default function TenantPortal() {
           </div>
         </div>
       </div>
+      )}
 
       {/* Modal VietQR */}
       {selectedInvoice && (

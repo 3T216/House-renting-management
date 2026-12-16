@@ -140,7 +140,7 @@ function AppRoutes() {
         element={
           <RoleRoute role="TENANT" fallback="/landlord/dashboard">
             <ProtectedLayout title="Cổng Thông Tin Người Thuê">
-              <TenantPortal />
+              <TenantPortal section="room" />
             </ProtectedLayout>
           </RoleRoute>
         }
@@ -150,7 +150,7 @@ function AppRoutes() {
         element={
           <RoleRoute role="TENANT" fallback="/landlord/dashboard">
             <ProtectedLayout title="Hóa Đơn Của Tôi & Quét Mã QR">
-              <TenantPortal />
+              <TenantPortal section="invoices" />
             </ProtectedLayout>
           </RoleRoute>
         }
@@ -160,7 +160,7 @@ function AppRoutes() {
         element={
           <RoleRoute role="TENANT" fallback="/landlord/dashboard">
             <ProtectedLayout title="Báo Cáo Sự Cố & Hỏng Hóc">
-              <TenantPortal />
+              <TenantPortal section="feedbacks" />
             </ProtectedLayout>
           </RoleRoute>
         }
