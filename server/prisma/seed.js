@@ -3,7 +3,15 @@ import bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
 
+// Chỉ nạp khi cơ sở dữ liệu còn trống, để chạy lại npm run setup không mất dữ liệu.
+// Thêm --force để xóa hết rồi nạp lại.
+const FORCE = process.argv.includes('--force');
+
 async function main() {
+  if (!FORCE && (await prisma.user.count()) > 0) {
+    console.log('Cơ sở dữ liệu đã có dữ liệu, bỏ qua bước nạp mẫu (dùng --force để xóa và nạp lại).');
+    return;
+  }
   console.log('--- Đang xóa dữ liệu cũ (nếu có)... ---');
   await prisma.notification.deleteMany();
   await prisma.feedback.deleteMany();

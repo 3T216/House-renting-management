@@ -4,18 +4,37 @@ Hệ thống quản lý phòng trọ, đồng hồ điện nước, tự động
 
 ---
 
-## 🚀 Hướng Dẫn Chạy Dự Án
+## 🚀 Hướng Dẫn Cài Đặt Và Chạy
 
-### 1. Khởi động nhanh (Khuyên dùng)
-Dự án đã được thiết lập Monorepo. Chỉ cần chạy một lệnh duy nhất ở thư mục gốc:
+Yêu cầu: **Node.js 20 trở lên** (nên dùng bản 22 LTS) và npm. Không cần cài hệ quản trị cơ sở dữ liệu, dự án dùng SQLite.
+
+### 1. Cài đặt (làm một lần trên máy mới)
+
+```bash
+git clone https://github.com/3T216/House-renting-management.git
+cd House-renting-management
+npm run setup
+```
+
+`npm run setup` tự làm các việc sau: cài thư viện (thư mục gốc, `server`, `client`), tạo `server/.env` với khóa JWT ngẫu nhiên, tạo cơ sở dữ liệu bằng migration và nạp dữ liệu mẫu. Chạy lại lần hai vẫn an toàn: `.env` và dữ liệu đã có được giữ nguyên, dữ liệu mẫu chỉ nạp khi cơ sở dữ liệu còn trống.
+
+### 2. Chạy ở chế độ phát triển
 
 ```bash
 npm run dev
 ```
 
-Lệnh trên sẽ khởi chạy đồng thời cả hai dịch vụ:
+Lệnh này khởi chạy đồng thời hai dịch vụ:
 - **Frontend (Client):** [http://localhost:5173](http://localhost:5173) (React + Vite)
 - **Backend (Server):** [http://localhost:5000](http://localhost:5000) (Node.js + Express + Prisma SQLite)
+
+### 3. Chạy kiểm thử
+
+```bash
+npm test
+```
+
+Bộ test của máy chủ dùng cơ sở dữ liệu SQLite tạm riêng, không đụng tới `server/prisma/dev.db`.
 
 ---
 
@@ -54,12 +73,18 @@ Trên giao diện Đăng nhập đã có sẵn nút **Đăng nhập nhanh 1-Clic
 
 ## 📋 Các Lệnh Tiện Ích Database (Prisma)
 
-Nếu muốn reset hoặc xem CSDL trực quan dạng bảng:
-
 ```bash
+# Làm mới: XÓA toàn bộ dữ liệu, tạo lại cấu trúc rồi nạp dữ liệu mẫu
+npm run db:reset
+
+# Nạp dữ liệu mẫu (bỏ qua nếu cơ sở dữ liệu đã có dữ liệu; thêm -- --force để xóa và nạp lại)
+npm run db:seed
+
+# Sau khi sửa server/prisma/schema.prisma: tạo migration mới
+npm run db:migrate
+
 # Xem dữ liệu trực quan bằng giao diện web Prisma Studio
 npm run db:studio
-
-# Nạp lại dữ liệu mẫu (Seed Data)
-npm run db:seed
 ```
+
+Nếu `npm run setup` báo cơ sở dữ liệu cũ không có lịch sử migration (tạo từ bản trước bằng `db push`), chạy `npm run db:reset` để tạo lại.
