@@ -19,7 +19,8 @@ server/.test-tmp
 # Chỉ dùng khi phát triển, test và viết tài liệu
 server/test
 server/test-support
-server/tools
+server/tools/*
+!server/tools/create-landlord.js
 scripts
 docs
 *.md

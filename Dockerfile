@@ -49,6 +49,7 @@ COPY --from=server-deps /app/server/node_modules ./server/node_modules
 COPY server/package.json ./server/package.json
 COPY server/prisma ./server/prisma
 COPY server/src ./server/src
+COPY server/tools/create-landlord.js ./server/tools/create-landlord.js
 # Máy chủ tìm giao diện ở ../client/dist so với thư mục server
 COPY --from=client-build /app/client/dist ./client/dist
 
