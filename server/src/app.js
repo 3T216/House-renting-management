@@ -35,7 +35,7 @@ function serveClient(app) {
   const indexFile = path.join(dist, 'index.html');
   if (!fs.existsSync(indexFile)) {
     console.warn(`Chưa có ${indexFile}: chạy "npm run build" để build giao diện. API vẫn hoạt động bình thường.`);
-    return false;
+    return;
   }
   app.use(
     express.static(dist, {
@@ -46,11 +46,13 @@ function serveClient(app) {
       },
     })
   );
-  app.get('*', (req, res) => {
+  // Đường dẫn của giao diện (không có đuôi tệp) đều trả index.html. Đường có đuôi (.js, .css, .ico) mà tệp không có
+  // thì để rơi xuống 404: trả index.html cho một tệp .js cũ sẽ làm trình duyệt báo lỗi loại tệp khó hiểu.
+  app.get('*', (req, res, next) => {
+    if (path.extname(req.path)) return next();
     res.setHeader('Cache-Control', 'no-cache');
     res.sendFile(indexFile);
   });
-  return true;
 }
 
 // Tạo ứng dụng Express nhưng không mở cổng, để máy chủ thật (server.js)
@@ -88,9 +90,9 @@ export function createApp() {
   app.use('/api/stats', statsRoutes);
   app.use('/api', notFoundHandler);
 
-  // Không có giao diện để phục vụ (không phải production, hoặc chưa build) thì đường dẫn lạ trả 404 JSON
-  const servingClient = isProduction() && serveClient(app);
-  if (!servingClient) app.use(notFoundHandler);
+  // Giao diện (nếu có) đã nhận các đường dẫn của nó ở trên; còn lại, mọi đường dẫn lạ trả 404 JSON
+  if (isProduction()) serveClient(app);
+  app.use(notFoundHandler);
 
   app.use(errorHandler);
   return app;
