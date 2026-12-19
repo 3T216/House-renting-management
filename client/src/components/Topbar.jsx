@@ -1,13 +1,23 @@
-import React, { useState, useEffect } from 'react';
-import { Bell, CheckCircle, AlertCircle, Info, RefreshCw } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { Bell, CheckCircle, AlertCircle, Info, RefreshCw, Menu } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from './Toast';
+import { formatDate } from '../utils/format';
+import { getErrorMessage } from '../utils/error';
 import api from '../services/api';
 
-export default function Topbar({ title = 'Hệ Thống Quản Lý Phòng Trọ' }) {
+export default function Topbar({
+  title = 'Hệ Thống Quản Lý Phòng Trọ',
+  onMenuClick,
+  menuOpen = false,
+  menuButtonRef,
+}) {
   const { user, login } = useAuth();
+  const toast = useToast();
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [showNotifDropdown, setShowNotifDropdown] = useState(false);
+  const notifRef = useRef(null);
 
   const fetchNotifications = async () => {
     try {
@@ -24,6 +34,23 @@ export default function Topbar({ title = 'Hệ Thống Quản Lý Phòng Trọ' 
     const interval = setInterval(fetchNotifications, 15000);
     return () => clearInterval(interval);
   }, []);
+
+  // Bấm ra ngoài hoặc Esc thì đóng danh sách thông báo
+  useEffect(() => {
+    if (!showNotifDropdown) return undefined;
+    const onPointerDown = (e) => {
+      if (notifRef.current && !notifRef.current.contains(e.target)) setShowNotifDropdown(false);
+    };
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setShowNotifDropdown(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [showNotifDropdown]);
 
   const markRead = async (id) => {
     try {
@@ -44,97 +71,77 @@ export default function Topbar({ title = 'Hệ Thống Quản Lý Phòng Trọ' 
       login(res.data.token, res.data.user);
       window.location.href = res.data.user.role === 'LANDLORD' ? '/landlord/dashboard' : '/tenant/portal';
     } catch (err) {
-      alert('Không thể chuyển tài khoản demo.');
+      toast.error(getErrorMessage(err, 'Không thể chuyển tài khoản demo.'));
     }
   };
 
+  const today = new Date().toLocaleDateString('vi-VN', {
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    timeZone: 'Asia/Ho_Chi_Minh',
+  });
+
   return (
     <header className="topbar">
-      <div>
-        <h1 style={{ fontSize: '18px', fontWeight: 700, color: '#0f172a' }}>{title}</h1>
-        <p style={{ fontSize: '12px', color: '#64748b' }}>
-          Hôm nay: {new Date().toLocaleDateString('vi-VN', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
-        </p>
+      <div className="topbar-left">
+        <button
+          type="button"
+          ref={menuButtonRef}
+          className="menu-toggle"
+          onClick={onMenuClick}
+          aria-label="Mở menu"
+          aria-expanded={menuOpen}
+          aria-controls="app-sidebar"
+        >
+          <Menu size={20} />
+        </button>
+        <div className="topbar-heading">
+          <h1 className="topbar-title">{title}</h1>
+          <p className="topbar-date">Hôm nay: {today}</p>
+        </div>
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+      <div className="topbar-right">
         {/* Nút Demo Switcher */}
-        <div style={{ display: 'flex', gap: '8px' }}>
-          {user?.role === 'LANDLORD' ? (
-            <button
-              onClick={() => handleQuickSwitch('hoang.nam@gmail.com', '123456')}
-              className="btn btn-secondary btn-sm"
-              style={{ fontSize: '12px', display: 'flex', alignItems: 'center', gap: '6px' }}
-              title="Chuyển sang giao diện Người thuê phòng P101"
-            >
-              <RefreshCw size={14} /> Chuyển sang Khách thuê (P101)
-            </button>
-          ) : (
-            <button
-              onClick={() => handleQuickSwitch('admin@gmail.com', 'admin123')}
-              className="btn btn-primary btn-sm"
-              style={{ fontSize: '12px', display: 'flex', alignItems: 'center', gap: '6px' }}
-              title="Chuyển sang giao diện Chủ trọ Quản lý"
-            >
-              <RefreshCw size={14} /> Chuyển sang Chủ trọ (Admin)
-            </button>
-          )}
-        </div>
+        {user?.role === 'LANDLORD' ? (
+          <button
+            type="button"
+            onClick={() => handleQuickSwitch('hoang.nam@gmail.com', '123456')}
+            className="btn btn-secondary btn-sm topbar-switch"
+            title="Chuyển sang giao diện Người thuê phòng P101"
+            aria-label="Chuyển sang Khách thuê (P101)"
+          >
+            <RefreshCw size={14} /> <span className="topbar-switch-label">Chuyển sang Khách thuê (P101)</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => handleQuickSwitch('admin@gmail.com', 'admin123')}
+            className="btn btn-primary btn-sm topbar-switch"
+            title="Chuyển sang giao diện Chủ trọ Quản lý"
+            aria-label="Chuyển sang Chủ trọ (Admin)"
+          >
+            <RefreshCw size={14} /> <span className="topbar-switch-label">Chuyển sang Chủ trọ (Admin)</span>
+          </button>
+        )}
 
         {/* Chuông thông báo */}
-        <div style={{ position: 'relative' }}>
+        <div className="notif-wrapper" ref={notifRef}>
           <button
+            type="button"
+            className="notif-button"
             onClick={() => setShowNotifDropdown(!showNotifDropdown)}
-            style={{
-              position: 'relative',
-              background: '#f1f5f9',
-              border: '1px solid #e2e8f0',
-              padding: '8px',
-              borderRadius: '8px',
-              cursor: 'pointer',
-              display: 'flex',
-              color: '#334155',
-            }}
+            aria-label={`Thông báo${unreadCount > 0 ? `, ${unreadCount} chưa đọc` : ''}`}
+            aria-expanded={showNotifDropdown}
           >
             <Bell size={20} />
-            {unreadCount > 0 && (
-              <span
-                style={{
-                  position: 'absolute',
-                  top: '-4px',
-                  right: '-4px',
-                  background: '#ef4444',
-                  color: '#ffffff',
-                  fontSize: '11px',
-                  fontWeight: 700,
-                  width: '18px',
-                  height: '18px',
-                  borderRadius: '50%',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                {unreadCount}
-              </span>
-            )}
+            {unreadCount > 0 && <span className="notif-badge">{unreadCount}</span>}
           </button>
 
           {showNotifDropdown && (
-            <div
-              style={{
-                position: 'absolute',
-                right: 0,
-                marginTop: '10px',
-                width: '340px',
-                backgroundColor: '#ffffff',
-                borderRadius: '12px',
-                boxShadow: '0 10px 25px -5px rgba(0,0,0,0.15)',
-                border: '1px solid #e2e8f0',
-                zIndex: 100,
-                overflow: 'hidden',
-              }}
-            >
+            <div className="notif-dropdown">
               <div
                 style={{
                   padding: '12px 16px',
@@ -148,24 +155,19 @@ export default function Topbar({ title = 'Hệ Thống Quản Lý Phòng Trọ' 
                 <span style={{ fontSize: '12px', color: '#64748b' }}>{unreadCount} chưa đọc</span>
               </div>
 
-              <div style={{ maxHeight: '320px', overflowY: 'auto' }}>
+              <div className="notif-list">
                 {notifications.length === 0 ? (
                   <p style={{ padding: '24px', textAlign: 'center', color: '#94a3b8', fontSize: '13px' }}>
                     Không có thông báo nào.
                   </p>
                 ) : (
                   notifications.map((n) => (
-                    <div
+                    <button
+                      type="button"
                       key={n.id}
                       onClick={() => markRead(n.id)}
-                      style={{
-                        padding: '12px 16px',
-                        borderBottom: '1px solid #f8fafc',
-                        backgroundColor: n.isRead ? '#ffffff' : '#f0fdf4',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        gap: '10px',
-                      }}
+                      className="notif-item"
+                      style={{ backgroundColor: n.isRead ? '#ffffff' : '#f0fdf4' }}
                     >
                       <div style={{ marginTop: '2px' }}>
                         {n.type === 'BILL' ? (
@@ -176,16 +178,14 @@ export default function Topbar({ title = 'Hệ Thống Quản Lý Phòng Trọ' 
                           <Info size={16} color="#3b82f6" />
                         )}
                       </div>
-                      <div style={{ flex: 1 }}>
+                      <div style={{ flex: 1, minWidth: 0 }}>
                         <p style={{ fontSize: '13px', fontWeight: n.isRead ? 500 : 700, color: '#0f172a' }}>
                           {n.title}
                         </p>
                         <p style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>{n.content}</p>
-                        <span style={{ fontSize: '10px', color: '#94a3b8' }}>
-                          {new Date(n.createdAt).toLocaleDateString('vi-VN')}
-                        </span>
+                        <span style={{ fontSize: '10px', color: '#94a3b8' }}>{formatDate(n.createdAt)}</span>
                       </div>
-                    </div>
+                    </button>
                   ))
                 )}
               </div>

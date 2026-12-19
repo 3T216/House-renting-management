@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import api from '../services/api';
+import Loading from '../components/Loading';
 
 const AuthContext = createContext();
 
@@ -61,7 +62,7 @@ export const AuthProvider = ({ children }) => {
         isTenant: user?.role === 'TENANT',
       }}
     >
-      {!loading && children}
+      {loading ? <Loading label="Đang xác thực phiên đăng nhập..." /> : children}
     </AuthContext.Provider>
   );
 };

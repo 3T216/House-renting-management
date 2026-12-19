@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -10,14 +10,24 @@ import {
   LogOut,
   Building2,
   User,
+  X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
-export default function Sidebar() {
+// Trên màn hình rộng thanh bên luôn hiện; từ 900px trở xuống nó là menu trượt,
+// `open` và `onClose` do khung trang (App.jsx) điều khiển.
+export default function Sidebar({ open = false, onClose }) {
   const { user, logout, isLandlord } = useAuth();
   const navigate = useNavigate();
+  const navRef = useRef(null);
+
+  // Menu vừa mở thì đưa focus vào mục đầu tiên
+  useEffect(() => {
+    if (open) navRef.current?.querySelector('a')?.focus({ preventScroll: true });
+  }, [open]);
 
   const handleLogout = () => {
+    onClose?.();
     logout();
     navigate('/login');
   };
@@ -42,7 +52,7 @@ export default function Sidebar() {
   const links = isLandlord ? landlordLinks : tenantLinks;
 
   return (
-    <aside className="sidebar">
+    <aside id="app-sidebar" className={`sidebar ${open ? 'open' : ''}`} aria-label="Menu chính">
       <div className="sidebar-header">
         <div className="sidebar-logo-icon">
           <Building2 size={24} />
@@ -55,15 +65,19 @@ export default function Sidebar() {
             {isLandlord ? 'Kênh Quản Trị' : 'Cổng Khách Thuê'}
           </span>
         </div>
+        <button type="button" className="icon-btn sidebar-close" onClick={onClose} aria-label="Đóng menu">
+          <X size={20} />
+        </button>
       </div>
 
-      <nav className="sidebar-nav">
+      <nav className="sidebar-nav" ref={navRef}>
         {links.map((link) => {
           const Icon = link.icon;
           return (
             <NavLink
               key={link.to}
               to={link.to}
+              onClick={onClose}
               className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
             >
               <Icon size={18} />

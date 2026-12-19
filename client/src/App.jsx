@@ -1,193 +1,177 @@
-import React from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { ToastProvider } from './components/Toast';
+import { ConfirmProvider } from './components/ConfirmDialog';
 
 // Components
 import Sidebar from './components/Sidebar';
 import Topbar from './components/Topbar';
+import Loading from './components/Loading';
+import NotFound from './pages/NotFound';
 
-// Auth Pages
-import Login from './pages/auth/Login';
-import Register from './pages/auth/Register';
+// Mỗi trang là một gói riêng, chỉ tải khi người dùng mở trang đó
+const Login = lazy(() => import('./pages/auth/Login'));
+const Register = lazy(() => import('./pages/auth/Register'));
+const Dashboard = lazy(() => import('./pages/landlord/Dashboard'));
+const Rooms = lazy(() => import('./pages/landlord/Rooms'));
+const Contracts = lazy(() => import('./pages/landlord/Contracts'));
+const Utilities = lazy(() => import('./pages/landlord/Utilities'));
+const Invoices = lazy(() => import('./pages/landlord/Invoices'));
+const Feedbacks = lazy(() => import('./pages/landlord/Feedbacks'));
+const TenantPortal = lazy(() => import('./pages/tenant/TenantPortal'));
+const Profile = lazy(() => import('./pages/Profile'));
 
-// Landlord Pages
-import Dashboard from './pages/landlord/Dashboard';
-import Rooms from './pages/landlord/Rooms';
-import Contracts from './pages/landlord/Contracts';
-import Utilities from './pages/landlord/Utilities';
-import Invoices from './pages/landlord/Invoices';
-import Feedbacks from './pages/landlord/Feedbacks';
+// Tiêu đề thanh trên cùng theo đường dẫn
+const PAGE_TITLES = {
+  '/landlord/dashboard': 'Tổng Quan Hoạt Động & Doanh Thu',
+  '/landlord/rooms': 'Sơ Đồ & Danh Mục Phòng Trọ',
+  '/landlord/contracts': 'Quản Lý Hợp Đồng Thuê',
+  '/landlord/utilities': 'Ghi Nhận Chỉ Số Điện Nước',
+  '/landlord/invoices': 'Hóa Đơn & Thu Tiền Phòng',
+  '/landlord/feedbacks': 'Hộp Thư Tiếp Nhận Sự Cố',
+  '/tenant/portal': 'Cổng Thông Tin Người Thuê',
+  '/tenant/invoices': 'Hóa Đơn Của Tôi & Quét Mã QR',
+  '/tenant/feedbacks': 'Báo Cáo Sự Cố & Hỏng Hóc',
+  '/profile': 'Hồ Sơ Cá Nhân & Bảo Mật',
+};
 
-// Tenant Pages
-import TenantPortal from './pages/tenant/TenantPortal';
+const homePathOf = (user) => (user.role === 'LANDLORD' ? '/landlord/dashboard' : '/tenant/portal');
 
-// Shared Pages
-import Profile from './pages/Profile';
+// Khung có thanh bên + thanh trên cùng. Trên màn hình nhỏ thanh bên là menu trượt.
+function AppShell({ title, children }) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const toggleRef = useRef(null);
+  const { pathname } = useLocation();
 
-const ProtectedLayout = ({ children, title }) => {
+  // Đổi trang thì đóng menu
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [pathname]);
+
+  // Menu mở: Esc đóng, nền không cuộn
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setMenuOpen(false);
+        toggleRef.current?.focus();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [menuOpen]);
+
+  return (
+    <div className="app-container">
+      <Sidebar open={menuOpen} onClose={() => setMenuOpen(false)} />
+      <div
+        className={`sidebar-backdrop ${menuOpen ? 'open' : ''}`}
+        onClick={() => setMenuOpen(false)}
+        aria-hidden="true"
+      />
+      <div className="main-wrapper">
+        <Topbar title={title} menuOpen={menuOpen} onMenuClick={() => setMenuOpen(true)} menuButtonRef={toggleRef} />
+        <main className="content-body">
+          <Suspense fallback={<Loading />}>{children}</Suspense>
+        </main>
+      </div>
+    </div>
+  );
+}
+
+// Chặn người chưa đăng nhập, rồi bọc các trang con trong khung
+function ProtectedLayout() {
   const { user } = useAuth();
+  const { pathname } = useLocation();
 
   if (!user) {
     return <Navigate to="/login" replace />;
   }
 
   return (
-    <div className="app-container">
-      <Sidebar />
-      <div className="main-wrapper">
-        <Topbar title={title} />
-        <main className="content-body">{children}</main>
-      </div>
-    </div>
+    <AppShell title={PAGE_TITLES[pathname]}>
+      <Outlet />
+    </AppShell>
   );
-};
+}
 
 // Route Guard theo vai trò
-const RoleRoute = ({ children, role, fallback }) => {
+function RoleRoute({ role, fallback }) {
   const { user } = useAuth();
   if (user?.role !== role) {
     return <Navigate to={fallback} replace />;
   }
-  return children;
-};
+  return <Outlet />;
+}
+
+// Đường dẫn không có thật: đã đăng nhập thì hiện trong khung, chưa thì đứng riêng
+function NotFoundRoute() {
+  const { user } = useAuth();
+  if (!user) return <NotFound standalone />;
+  return (
+    <AppShell title="Không Tìm Thấy Trang">
+      <NotFound />
+    </AppShell>
+  );
+}
 
 function AppRoutes() {
   const { user } = useAuth();
 
   return (
-    <Routes>
-      {/* Public Routes */}
-      <Route path="/login" element={user ? <Navigate to={user.role === 'LANDLORD' ? '/landlord/dashboard' : '/tenant/portal'} replace /> : <Login />} />
-      <Route path="/register" element={user ? <Navigate to={user.role === 'LANDLORD' ? '/landlord/dashboard' : '/tenant/portal'} replace /> : <Register />} />
+    <Suspense fallback={<Loading />}>
+      <Routes>
+        {/* Public Routes */}
+        <Route path="/login" element={user ? <Navigate to={homePathOf(user)} replace /> : <Login />} />
+        <Route path="/register" element={user ? <Navigate to={homePathOf(user)} replace /> : <Register />} />
 
-      {/* Điều hướng mặc định */}
-      <Route
-        path="/"
-        element={
-          user ? (
-            <Navigate to={user.role === 'LANDLORD' ? '/landlord/dashboard' : '/tenant/portal'} replace />
-          ) : (
-            <Navigate to="/login" replace />
-          )
-        }
-      />
+        {/* Điều hướng mặc định */}
+        <Route path="/" element={<Navigate to={user ? homePathOf(user) : '/login'} replace />} />
 
-      {/* Landlord Routes */}
-      <Route
-        path="/landlord/dashboard"
-        element={
-          <RoleRoute role="LANDLORD" fallback="/tenant/portal">
-            <ProtectedLayout title="Tổng Quan Hoạt Động & Doanh Thu">
-              <Dashboard />
-            </ProtectedLayout>
-          </RoleRoute>
-        }
-      />
-      <Route
-        path="/landlord/rooms"
-        element={
-          <RoleRoute role="LANDLORD" fallback="/tenant/portal">
-            <ProtectedLayout title="Sơ Đồ & Danh Mục Phòng Trọ">
-              <Rooms />
-            </ProtectedLayout>
-          </RoleRoute>
-        }
-      />
-      <Route
-        path="/landlord/contracts"
-        element={
-          <RoleRoute role="LANDLORD" fallback="/tenant/portal">
-            <ProtectedLayout title="Quản Lý Hợp Đồng Thuê">
-              <Contracts />
-            </ProtectedLayout>
-          </RoleRoute>
-        }
-      />
-      <Route
-        path="/landlord/utilities"
-        element={
-          <RoleRoute role="LANDLORD" fallback="/tenant/portal">
-            <ProtectedLayout title="Ghi Nhận Chỉ Số Điện Nước">
-              <Utilities />
-            </ProtectedLayout>
-          </RoleRoute>
-        }
-      />
-      <Route
-        path="/landlord/invoices"
-        element={
-          <RoleRoute role="LANDLORD" fallback="/tenant/portal">
-            <ProtectedLayout title="Hóa Đơn & Thu Tiền Phòng">
-              <Invoices />
-            </ProtectedLayout>
-          </RoleRoute>
-        }
-      />
-      <Route
-        path="/landlord/feedbacks"
-        element={
-          <RoleRoute role="LANDLORD" fallback="/tenant/portal">
-            <ProtectedLayout title="Hộp Thư Tiếp Nhận Sự Cố">
-              <Feedbacks />
-            </ProtectedLayout>
-          </RoleRoute>
-        }
-      />
+        <Route element={<ProtectedLayout />}>
+          {/* Landlord Routes */}
+          <Route element={<RoleRoute role="LANDLORD" fallback="/tenant/portal" />}>
+            <Route path="/landlord/dashboard" element={<Dashboard />} />
+            <Route path="/landlord/rooms" element={<Rooms />} />
+            <Route path="/landlord/contracts" element={<Contracts />} />
+            <Route path="/landlord/utilities" element={<Utilities />} />
+            <Route path="/landlord/invoices" element={<Invoices />} />
+            <Route path="/landlord/feedbacks" element={<Feedbacks />} />
+          </Route>
 
-      {/* Tenant Routes */}
-      <Route
-        path="/tenant/portal"
-        element={
-          <RoleRoute role="TENANT" fallback="/landlord/dashboard">
-            <ProtectedLayout title="Cổng Thông Tin Người Thuê">
-              <TenantPortal section="room" />
-            </ProtectedLayout>
-          </RoleRoute>
-        }
-      />
-      <Route
-        path="/tenant/invoices"
-        element={
-          <RoleRoute role="TENANT" fallback="/landlord/dashboard">
-            <ProtectedLayout title="Hóa Đơn Của Tôi & Quét Mã QR">
-              <TenantPortal section="invoices" />
-            </ProtectedLayout>
-          </RoleRoute>
-        }
-      />
-      <Route
-        path="/tenant/feedbacks"
-        element={
-          <RoleRoute role="TENANT" fallback="/landlord/dashboard">
-            <ProtectedLayout title="Báo Cáo Sự Cố & Hỏng Hóc">
-              <TenantPortal section="feedbacks" />
-            </ProtectedLayout>
-          </RoleRoute>
-        }
-      />
+          {/* Tenant Routes */}
+          <Route element={<RoleRoute role="TENANT" fallback="/landlord/dashboard" />}>
+            <Route path="/tenant/portal" element={<TenantPortal section="room" />} />
+            <Route path="/tenant/invoices" element={<TenantPortal section="invoices" />} />
+            <Route path="/tenant/feedbacks" element={<TenantPortal section="feedbacks" />} />
+          </Route>
 
-      {/* Shared Profile Route */}
-      <Route
-        path="/profile"
-        element={
-          <ProtectedLayout title="Hồ Sơ Cá Nhân & Bảo Mật">
-            <Profile />
-          </ProtectedLayout>
-        }
-      />
+          {/* Shared Profile Route */}
+          <Route path="/profile" element={<Profile />} />
+        </Route>
 
-      {/* Catch-all */}
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+        <Route path="*" element={<NotFoundRoute />} />
+      </Routes>
+    </Suspense>
   );
 }
 
 export default function App() {
   return (
-    <AuthProvider>
-      <BrowserRouter>
-        <AppRoutes />
-      </BrowserRouter>
-    </AuthProvider>
+    <ToastProvider>
+      <ConfirmProvider>
+        <AuthProvider>
+          <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+            <AppRoutes />
+          </BrowserRouter>
+        </AuthProvider>
+      </ConfirmProvider>
+    </ToastProvider>
   );
 }
