@@ -96,6 +96,11 @@ export default function Dashboard() {
   const profit = finance.profitThisMonth;
   const m = period.month;
 
+  // Số phòng và tổng nợ luôn là số hôm nay: hệ thống không lưu trạng thái phòng của các tháng trước
+  const today = currentPeriod();
+  const isCurrentPeriod = period.month === today.month && period.year === today.year;
+  const todayNote = isCurrentPeriod ? '' : `. Số hôm nay, không phải của tháng ${m}/${period.year}`;
+
   const handleExport = async () => {
     if (exporting) return;
     setExporting(true);
@@ -190,9 +195,9 @@ export default function Dashboard() {
       {/* Hàng thẻ số liệu */}
       <div className="tile-grid">
         <StatTile
-          label="Tỷ lệ lấp đầy"
+          label="Tỷ lệ lấp đầy hiện tại"
           value={`${stats.rooms.occupancyRate}%`}
-          hint={`${stats.rooms.rented} / ${stats.rooms.total} phòng đang thuê`}
+          hint={`${stats.rooms.rented} / ${stats.rooms.total} phòng đang thuê${todayNote}`}
           color="#4f46e5"
           icon={Home}
           iconBg="#eef2ff"
@@ -226,9 +231,9 @@ export default function Dashboard() {
           iconColor={profit < 0 ? '#dc2626' : '#059669'}
         />
         <StatTile
-          label="Tổng nợ tồn đọng"
+          label="Tổng nợ hiện tại"
           value={formatMoney(finance.totalOutstandingDebt)}
-          hint="Gồm chưa nộp, quá hạn và chờ duyệt"
+          hint={`Gồm chưa nộp, quá hạn và chờ duyệt${todayNote}`}
           color="#ef4444"
           icon={AlertTriangle}
           iconBg="#fee2e2"
