@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Home, Receipt, QrCode, AlertCircle, Send, Clock, FileText, ArrowRight, MessageSquareWarning } from 'lucide-react';
+import { Home, Receipt, QrCode, AlertCircle, Send, Clock, FileText, ArrowRight, MessageSquareWarning, Users } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
 import useLoad from '../../hooks/useLoad';
@@ -10,35 +10,49 @@ import StatusBadge from '../../components/StatusBadge';
 import Loading from '../../components/Loading';
 import ErrorState from '../../components/ErrorState';
 import EmptyState from '../../components/EmptyState';
+import Field from '../../components/people/Field';
+import Callout from '../../components/people/Callout';
+import useAction from '../../components/people/useAction';
+import { daysUntil, timeLeftText, timeLeftTone } from '../../components/people/contractTime';
 import { formatMoney, formatDate, formatDateTime } from '../../utils/format';
 import { getErrorMessage } from '../../utils/error';
+
+// Hợp đồng quá hạn vẫn còn người ở cho tới khi gia hạn hoặc trả phòng, nên vẫn tính là đang thuê
+const LIVE = ['ACTIVE', 'EXPIRED'];
 
 export default function TenantPortal({ section = 'room' }) {
   const { user } = useAuth();
   const toast = useToast();
+  // Hợp đồng lấy từ máy chủ mỗi lần mở trang (không dùng bản lưu trong trình duyệt),
+  // nên chủ trọ vừa lập hợp đồng thì tải lại trang là thấy phòng.
   const { data, loading, error, reload } = useLoad(async () => {
-    const [invRes, fbRes] = await Promise.all([
+    const [conRes, invRes, fbRes] = await Promise.all([
+      api.get('/contracts'),
       api.get('/invoices'),
       api.get('/feedbacks'),
     ]);
-    return { invoices: invRes.data, feedbacks: fbRes.data };
+    return { contracts: conRes.data, invoices: invRes.data, feedbacks: fbRes.data };
   });
   const invoices = data?.invoices || [];
   const feedbacks = data?.feedbacks || [];
+  const liveContracts = (data?.contracts || []).filter((c) => LIVE.includes(c.status));
   const [selectedInvoice, setSelectedInvoice] = useState(null);
 
   // Form gửi phản ánh
   const [fbTitle, setFbTitle] = useState('');
   const [fbContent, setFbContent] = useState('');
   const [fbCategory, setFbCategory] = useState('REPAIR');
-  const [fbSubmitting, setFbSubmitting] = useState(false);
+  const [fbRoomId, setFbRoomId] = useState('');
+  const [sendFeedback, fbSubmitting] = useAction();
 
   // Phản hồi trực tiếp trong lịch sử
   const [replyInputs, setReplyInputs] = useState({});
   const [replySubmittingId, setReplySubmittingId] = useState(null);
 
-  const activeContract = user?.contracts?.[0];
+  const activeContract = liveContracts[0];
   const room = activeContract?.room;
+  // Phòng được chọn khi gửi phản ánh: mặc định phòng đầu tiên nếu chưa chọn hoặc lựa chọn cũ không còn hợp lệ
+  const feedbackRoomId = liveContracts.some((c) => String(c.roomId) === fbRoomId) ? fbRoomId : String(activeContract?.roomId ?? '');
 
   const openInvoice = async (invoiceId) => {
     try {
@@ -49,29 +63,28 @@ export default function TenantPortal({ section = 'room' }) {
     }
   };
 
-  const handleSendFeedback = async (e) => {
+  const handleSendFeedback = (e) => {
     e.preventDefault();
-    if (!room) {
-      toast.warning('Bạn chưa được gán vào hợp đồng phòng nào.');
+    if (!feedbackRoomId) {
+      toast.warning('Bạn chưa có hợp đồng thuê phòng nào nên chưa gửi phản ánh được.');
       return;
     }
-    setFbSubmitting(true);
-    try {
-      await api.post('/feedbacks', {
-        roomId: room.id,
-        title: fbTitle,
-        content: fbContent,
-        category: fbCategory,
-      });
-      setFbTitle('');
-      setFbContent('');
-      toast.success('Gửi phản ánh thành công! Chủ trọ đã nhận được thông báo.');
-      reload();
-    } catch (err) {
-      toast.error(getErrorMessage(err, 'Lỗi khi gửi phản ánh.'));
-    } finally {
-      setFbSubmitting(false);
-    }
+    sendFeedback(async () => {
+      try {
+        await api.post('/feedbacks', {
+          roomId: feedbackRoomId,
+          title: fbTitle,
+          content: fbContent,
+          category: fbCategory,
+        });
+        setFbTitle('');
+        setFbContent('');
+        toast.success('Gửi phản ánh thành công! Chủ trọ đã nhận được thông báo.');
+        reload();
+      } catch (err) {
+        toast.error(getErrorMessage(err, 'Lỗi khi gửi phản ánh.'));
+      }
+    });
   };
 
   const handleSendReply = async (feedbackId, e) => {
@@ -124,22 +137,27 @@ export default function TenantPortal({ section = 'room' }) {
                 Xin chào, {user?.fullName}!
               </h2>
               <p style={{ color: '#c7d2fe', fontSize: '14px', marginTop: '4px' }}>
-                {room ? (
+                {liveContracts.length === 0 ? (
+                  'Bạn chưa có hợp đồng thuê phòng nào đang hoạt động.'
+                ) : liveContracts.length === 1 ? (
                   <>Bạn đang thuê <strong>Phòng {room.roomCode}</strong> (Tầng {room.floor} - {room.area} m²)</>
                 ) : (
-                  'Bạn chưa có hợp đồng thuê phòng nào đang hoạt động.'
+                  <>Bạn đang thuê <strong>{liveContracts.length} phòng</strong>: {liveContracts.map((c) => c.room.roomCode).join(', ')}</>
                 )}
               </p>
             </div>
 
-            {room && (
+            {liveContracts.length > 0 && (
               <div className="hero-banner-side" style={{ background: 'rgba(255, 255, 255, 0.1)', padding: '14px 20px', borderRadius: '12px' }}>
-                <span style={{ fontSize: '12px', color: '#cbd5e1' }}>Tiền phòng thỏa thuận:</span>
+                <span style={{ fontSize: '12px', color: '#cbd5e1' }}>
+                  {liveContracts.length === 1 ? 'Tiền phòng thỏa thuận:' : 'Tổng tiền phòng thỏa thuận:'}
+                </span>
                 <div style={{ fontSize: '22px', fontWeight: 800, color: '#38bdf8' }}>
-                  {formatMoney(activeContract?.monthlyRent)}<span style={{ fontSize: '12px', color: '#cbd5e1' }}>/tháng</span>
+                  {formatMoney(liveContracts.reduce((total, c) => total + c.monthlyRent, 0))}<span style={{ fontSize: '12px', color: '#cbd5e1' }}>/tháng</span>
                 </div>
                 <span style={{ fontSize: '11px', color: '#a5b4fc' }}>
-                  Hợp đồng đến: {formatDate(activeContract?.endDate)}
+                  {liveContracts.length === 1 ? 'Hợp đồng đến' : 'Hợp đồng gần nhất đến'}:{' '}
+                  {formatDate(liveContracts.map((c) => c.endDate).sort()[0])}
                 </span>
               </div>
             )}
@@ -150,9 +168,13 @@ export default function TenantPortal({ section = 'room' }) {
             <div className="stat-card">
               <div>
                 <p className="stat-label">Phòng đang thuê</p>
-                <p className="stat-value">{room ? room.roomCode : 'Chưa có'}</p>
+                <p className="stat-value">{room ? liveContracts.map((c) => c.room.roomCode).join(', ') : 'Chưa có'}</p>
                 <p style={{ fontSize: '12px', color: '#64748b', marginTop: '6px' }}>
-                  {room ? `Tầng ${room.floor} • ${room.area} m² • Tối đa ${room.maxOccupants || 2} người` : 'Liên hệ chủ trọ để gán hợp đồng'}
+                  {liveContracts.length === 1
+                    ? `Tầng ${room.floor} • ${room.area} m² • Tối đa ${room.maxOccupants || 2} người`
+                    : liveContracts.length > 1
+                      ? 'Chi tiết từng phòng ở bên dưới'
+                      : 'Liên hệ chủ trọ để lập hợp đồng'}
                 </p>
               </div>
               <div className="stat-icon" style={{ background: '#eef2ff', color: '#4f46e5' }}>
@@ -195,40 +217,89 @@ export default function TenantPortal({ section = 'room' }) {
             </div>
           </div>
 
-          {activeContract && (
+          {liveContracts.length === 0 && (
             <div className="card">
-              <div className="card-header">
-                <h2 className="card-title">
-                  <FileText size={20} color="#4f46e5" /> Thông Tin Hợp Đồng Thuê Phòng
-                </h2>
-                <StatusBadge type="contract" status={activeContract.status || 'ACTIVE'} />
-              </div>
-              <div className="grid-cols-4">
-                <div>
-                  <span style={{ fontSize: '12px', color: '#64748b' }}>Mã phòng</span>
-                  <p style={{ fontWeight: 700, fontSize: '15px', marginTop: '4px' }}>{room?.roomCode}</p>
-                </div>
-                <div>
-                  <span style={{ fontSize: '12px', color: '#64748b' }}>Ngày bắt đầu</span>
-                  <p style={{ fontWeight: 700, fontSize: '15px', marginTop: '4px' }}>
-                    {formatDate(activeContract.startDate)}
-                  </p>
-                </div>
-                <div>
-                  <span style={{ fontSize: '12px', color: '#64748b' }}>Ngày kết thúc</span>
-                  <p style={{ fontWeight: 700, fontSize: '15px', marginTop: '4px' }}>
-                    {formatDate(activeContract.endDate)}
-                  </p>
-                </div>
-                <div>
-                  <span style={{ fontSize: '12px', color: '#64748b' }}>Tiền cọc</span>
-                  <p style={{ fontWeight: 700, fontSize: '15px', marginTop: '4px', color: '#4f46e5' }}>
-                    {formatMoney(activeContract.depositAmount || 0)}
-                  </p>
-                </div>
-              </div>
+              <EmptyState
+                icon={FileText}
+                title="Bạn chưa có phòng nào"
+                message="Hãy báo chủ trọ lập hợp đồng cho tài khoản này. Có hợp đồng rồi, tải lại trang là thấy phòng của bạn."
+                action={
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={reload}>
+                    Tải lại
+                  </button>
+                }
+              />
             </div>
           )}
+
+          {liveContracts.map((contract) => {
+            const days = daysUntil(contract.endDate);
+            const people = contract.occupants || [];
+            return (
+              <div className="card" key={contract.id} aria-label={`Hợp đồng phòng ${contract.room.roomCode}`}>
+                <div className="card-header">
+                  <h2 className="card-title">
+                    <FileText size={20} color="#4f46e5" /> Hợp Đồng Thuê Phòng {contract.room.roomCode}
+                  </h2>
+                  <StatusBadge type="contract" status={contract.status} />
+                </div>
+
+                {contract.status === 'EXPIRED' && (
+                  <Callout tone="warning" title="Hợp đồng đã hết hạn" className="callout-spaced">
+                    Hợp đồng hết hạn ngày {formatDate(contract.endDate)}. Bạn vẫn đang ở phòng {contract.room.roomCode}. Hãy liên hệ chủ trọ để
+                    gia hạn hoặc làm thủ tục trả phòng.
+                  </Callout>
+                )}
+                {contract.status === 'ACTIVE' && days !== null && days <= 30 && (
+                  <Callout tone="warning" title={`Hợp đồng sắp hết hạn (${timeLeftText(days).toLowerCase()})`} className="callout-spaced">
+                    Hợp đồng hết hạn ngày {formatDate(contract.endDate)}. Nếu muốn ở tiếp, hãy báo chủ trọ để gia hạn.
+                  </Callout>
+                )}
+
+                <div className="contract-facts">
+                  <div>
+                    <span style={{ fontSize: '12px', color: '#64748b' }}>Mã phòng</span>
+                    <p style={{ fontWeight: 700, fontSize: '15px', marginTop: '4px' }}>{contract.room.roomCode}</p>
+                  </div>
+                  <div>
+                    <span style={{ fontSize: '12px', color: '#64748b' }}>Ngày bắt đầu</span>
+                    <p style={{ fontWeight: 700, fontSize: '15px', marginTop: '4px' }}>{formatDate(contract.startDate)}</p>
+                  </div>
+                  <div>
+                    <span style={{ fontSize: '12px', color: '#64748b' }}>Ngày kết thúc</span>
+                    <p style={{ fontWeight: 700, fontSize: '15px', marginTop: '4px' }}>
+                      {formatDate(contract.endDate)}
+                    </p>
+                    <span className={`time-left time-left-${timeLeftTone(days)}`}>{timeLeftText(days)}</span>
+                  </div>
+                  <div>
+                    <span style={{ fontSize: '12px', color: '#64748b' }}>Tiền cọc</span>
+                    <p style={{ fontWeight: 700, fontSize: '15px', marginTop: '4px', color: '#4f46e5' }}>
+                      {formatMoney(contract.depositAmount || 0)}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="portal-occupants">
+                  <h3>
+                    <Users size={15} aria-hidden="true" /> Người ở cùng ({people.length}/{Math.max(0, (contract.room.maxOccupants || 2) - 1)})
+                  </h3>
+                  {people.length === 0 ? (
+                    <p>Chưa có ai khai ở cùng. Nếu có thêm người ở, hãy báo chủ trọ để ghi vào hợp đồng.</p>
+                  ) : (
+                    <ul className="occupant-list">
+                      {people.map((o) => (
+                        <li key={o.id}>
+                          <strong>{o.fullName}</strong>
+                          {o.phone && <span>{o.phone}</span>}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            );
+          })}
         </>
       )}
 
@@ -273,7 +344,10 @@ export default function TenantPortal({ section = 'room' }) {
 
                   return (
                     <tr key={inv.id}>
-                      <td><strong>Tháng {inv.month}/{inv.year}</strong></td>
+                      <td>
+                        <strong>Tháng {inv.month}/{inv.year}</strong>
+                        {inv.room?.roomCode && <span className="cell-note">Phòng {inv.room.roomCode}</span>}
+                      </td>
                       <td>{formatMoney(inv.roomCharge)}</td>
                       <td style={{ fontSize: '12px', color: '#64748b' }}>
                         Điện: {formatMoney(inv.electricityCharge)} • Nước: {formatMoney(inv.waterCharge)}
@@ -284,9 +358,17 @@ export default function TenantPortal({ section = 'room' }) {
                         </strong>
                       </td>
                       <td style={{ fontSize: '13px', color: '#64748b' }}>{formatDate(inv.dueDate)}</td>
-                      <td><StatusBadge type="invoice" status={inv.status} /></td>
+                      <td>
+                        <StatusBadge type="invoice" status={inv.status} />
+                        {isPayable && inv.rejectReason && (
+                          <span className="reject-note">
+                            <strong>Chủ trọ từ chối biên lai:</strong> {inv.rejectReason}. Bạn có thể nộp lại.
+                          </span>
+                        )}
+                      </td>
                       <td>
                         <button
+                          type="button"
                           onClick={() => openInvoice(inv.id)}
                           className={`btn btn-sm ${isPayable ? 'btn-primary' : 'btn-outline'}`}
                           style={{ fontSize: '12px' }}
@@ -314,8 +396,30 @@ export default function TenantPortal({ section = 'room' }) {
           </h2>
 
           <form onSubmit={handleSendFeedback}>
-            <div className="form-group">
-              <label className="form-label">Loại sự cố / Vấn đề *</label>
+            {liveContracts.length === 0 && (
+              <Callout tone="warning" className="callout-spaced">
+                Bạn chưa có hợp đồng thuê phòng nào nên chưa gửi phản ánh được. Hãy báo chủ trọ lập hợp đồng.
+              </Callout>
+            )}
+
+            {liveContracts.length === 1 && (
+              <p className="field-hint" style={{ marginTop: 0, marginBottom: '16px' }}>
+                Phản ánh sẽ gửi cho <strong>phòng {room.roomCode}</strong>.
+              </p>
+            )}
+            {liveContracts.length > 1 && (
+              <Field label="Phòng gặp sự cố" required>
+                <select value={feedbackRoomId} onChange={(e) => setFbRoomId(e.target.value)} className="form-select">
+                  {liveContracts.map((c) => (
+                    <option key={c.id} value={c.roomId}>
+                      Phòng {c.room.roomCode} (Tầng {c.room.floor})
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
+
+            <Field label="Loại sự cố / Vấn đề" required>
               <select
                 value={fbCategory}
                 onChange={(e) => setFbCategory(e.target.value)}
@@ -327,10 +431,9 @@ export default function TenantPortal({ section = 'room' }) {
                 <option value="BILLING">Thắc mắc về hóa đơn tiền trọ</option>
                 <option value="OTHER">Vấn đề khác</option>
               </select>
-            </div>
+            </Field>
 
-            <div className="form-group">
-              <label className="form-label">Tiêu đề ngắn gọn *</label>
+            <Field label="Tiêu đề ngắn gọn" required>
               <input
                 type="text"
                 required
@@ -338,11 +441,11 @@ export default function TenantPortal({ section = 'room' }) {
                 value={fbTitle}
                 onChange={(e) => setFbTitle(e.target.value)}
                 className="form-input"
+                maxLength={200}
               />
-            </div>
+            </Field>
 
-            <div className="form-group">
-              <label className="form-label">Chi tiết sự cố *</label>
+            <Field label="Chi tiết sự cố" required>
               <textarea
                 rows="3"
                 required
@@ -350,10 +453,11 @@ export default function TenantPortal({ section = 'room' }) {
                 value={fbContent}
                 onChange={(e) => setFbContent(e.target.value)}
                 className="form-textarea"
+                maxLength={2000}
               />
-            </div>
+            </Field>
 
-            <button type="submit" disabled={fbSubmitting} className="btn btn-primary" style={{ width: '100%' }}>
+            <button type="submit" disabled={fbSubmitting || liveContracts.length === 0} className="btn btn-primary" style={{ width: '100%' }}>
               <Send size={16} /> {fbSubmitting ? 'Đang gửi...' : 'Gửi Cho Chủ Trọ'}
             </button>
           </form>
@@ -375,7 +479,10 @@ export default function TenantPortal({ section = 'room' }) {
                 return (
                   <div key={fb.id} style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '14px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '6px' }}>
-                      <strong style={{ fontSize: '14px', color: '#0f172a' }}>{fb.title}</strong>
+                      <div>
+                        <strong style={{ fontSize: '14px', color: '#0f172a' }}>{fb.title}</strong>
+                        {fb.room?.roomCode && <span className="cell-note">Phòng {fb.room.roomCode}</span>}
+                      </div>
                       <StatusBadge type="feedback" status={fb.status} />
                     </div>
                     <p style={{ fontSize: '13px', color: '#475569', marginBottom: '8px' }}>{fb.content}</p>
@@ -431,6 +538,7 @@ export default function TenantPortal({ section = 'room' }) {
                           className="form-input"
                           style={{ padding: '7px 11px', fontSize: '12px' }}
                           placeholder="Phản hồi trực tiếp lại cho chủ trọ..."
+                          aria-label={`Trả lời chủ trọ về "${fb.title}"`}
                           value={replyInputs[fb.id] || ''}
                           onChange={(e) =>
                             setReplyInputs((prev) => ({ ...prev, [fb.id]: e.target.value }))
