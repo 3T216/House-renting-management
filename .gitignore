@@ -52,3 +52,6 @@ server/uploads/*
 # OS Generated Files
 .DS_Store
 Thumbs.db
+
+# Dữ liệu tạm của bộ test máy chủ
+.test-tmp/
