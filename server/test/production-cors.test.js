@@ -3,9 +3,12 @@ import assert from 'node:assert/strict';
 import fs from 'fs';
 import http from 'http';
 import path from 'path';
+import { fileURLToPath } from 'url';
 import { startTestServer } from '../test-support/app.js';
 
-const tmpRoot = fs.mkdtempSync(path.join(path.resolve(import.meta.dirname, '..', '.test-tmp'), 'dist-'));
+// import.meta.dirname chỉ có từ Node 20.11, nên tính từ import.meta.url để chạy được trên mọi bản Node 20
+const testTmp = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.test-tmp');
+const tmpRoot = fs.mkdtempSync(path.join(testTmp, 'dist-'));
 const dist = path.join(tmpRoot, 'dist');
 const emptyDist = path.join(tmpRoot, 'empty');
 const INDEX_HTML = '<!doctype html><html><body><div id="root">Nhà trọ</div></body></html>';
