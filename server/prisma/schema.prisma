@@ -107,6 +107,7 @@ model Invoice {
   month             Int
   year              Int
   roomCharge        Float
+  stayedDays        Int?      // so ngay o khi tien phong tinh theo ngay; null: tinh du thang hoac nhap tay
   electricityUsage  Float     @default(0) // So kWh tieu thu luc lap hoa don
   waterUsage        Float     @default(0) // So m3 tieu thu luc lap hoa don
   electricityRate   Float     @default(0) // Don gia luc lap hoa don
