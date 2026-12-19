@@ -151,7 +151,7 @@ export const terminateContract = async (req, res) => {
     }
     if (settlement.shortfall > 0 && !collectedRemaining) {
       throw conflict(
-        `Tiền cọc ${formatMoney(settlement.deposit)} không đủ trừ ${formatMoney(settlement.deduction)}. Cần thu thêm ${formatMoney(settlement.shortfall)} rồi gửi collectedRemaining: true.`,
+        `Tiền cọc ${formatMoney(settlement.deposit)} không đủ để trừ ${formatMoney(settlement.deduction)}. Hãy thu thêm ${formatMoney(settlement.shortfall)} của khách rồi xác nhận đã thu phần còn thiếu để kết thúc hợp đồng.`,
         { shortfall: settlement.shortfall, deposit: settlement.deposit, deduction: settlement.deduction }
       );
     }
