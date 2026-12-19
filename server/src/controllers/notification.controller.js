@@ -1,71 +1,71 @@
 import prisma from '../prisma.js';
+import { notFound } from '../lib/errors.js';
 
+// Thông báo người này nhìn thấy: gửi riêng cho họ hoặc gửi chung cả khu, không tính thông báo do chính họ gửi.
+const visibleTo = (userId) => ({
+  OR: [{ receiverId: userId }, { receiverId: null }],
+  NOT: { senderId: userId },
+});
+
+// Trạng thái đã đọc lưu riêng từng người (bảng NotificationRead), nên thông báo chung
+// một người đọc rồi thì người khác vẫn thấy chưa đọc.
 export const getNotifications = async (req, res) => {
-  try {
-    const rows = await prisma.notification.findMany({
-      where: {
-        OR: [{ receiverId: req.user.id }, { receiverId: null }],
-      },
-      orderBy: { createdAt: 'desc' },
-      take: 20,
-      include: { reads: { where: { userId: req.user.id }, select: { id: true } } },
-    });
+  const { limit } = req.valid.query;
+  const userId = req.user.id;
+  const where = visibleTo(userId);
 
-    // Trạng thái đã đọc tính riêng cho người đang xem
-    const notifications = rows.map(({ reads, ...n }) => ({ ...n, isRead: reads.length > 0 }));
-    const unreadCount = notifications.filter((n) => !n.isRead).length;
+  const [rows, unreadCount] = await Promise.all([
+    prisma.notification.findMany({
+      where,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: limit,
+      include: { reads: { where: { userId }, select: { id: true } } },
+    }),
+    prisma.notification.count({ where: { ...where, reads: { none: { userId } } } }),
+  ]);
 
-    return res.json({
-      unreadCount,
-      notifications,
-    });
-  } catch (error) {
-    console.error('Lỗi khi lấy thông báo:', error);
-    return res.status(500).json({ message: 'Lỗi khi tải thông báo.' });
-  }
+  const notifications = rows.map(({ reads, ...n }) => ({ ...n, isRead: reads.length > 0 }));
+  return res.json({ unreadCount, notifications });
 };
 
 export const markAsRead = async (req, res) => {
-  try {
-    const { id } = req.params;
+  const { id } = req.valid.params;
+  const userId = req.user.id;
 
-    await prisma.notificationRead.upsert({
-      where: { notificationId_userId: { notificationId: parseInt(id), userId: req.user.id } },
-      create: { notificationId: parseInt(id), userId: req.user.id },
-      update: {},
-    });
+  // Thông báo riêng của người khác coi như không tồn tại
+  const visible = await prisma.notification.findFirst({ where: { id, ...visibleTo(userId) }, select: { id: true } });
+  if (!visible) throw notFound('Không tìm thấy thông báo.');
 
-    return res.json({ message: 'Đã đánh dấu đã đọc.' });
-  } catch (error) {
-    console.error('Lỗi khi cập nhật thông báo:', error);
-    return res.status(500).json({ message: 'Lỗi khi cập nhật trạng thái đã đọc.' });
+  await prisma.notificationRead.upsert({
+    where: { notificationId_userId: { notificationId: id, userId } },
+    create: { notificationId: id, userId },
+    update: {},
+  });
+  return res.json({ message: 'Đã đánh dấu đã đọc.' });
+};
+
+export const markAllAsRead = async (req, res) => {
+  const userId = req.user.id;
+  const unread = await prisma.notification.findMany({
+    where: { ...visibleTo(userId), reads: { none: { userId } } },
+    select: { id: true },
+  });
+  if (unread.length > 0) {
+    await prisma.notificationRead.createMany({ data: unread.map((n) => ({ notificationId: n.id, userId })) });
   }
+  return res.json({ message: 'Đã đánh dấu tất cả là đã đọc.', marked: unread.length });
 };
 
 export const createNotification = async (req, res) => {
-  try {
-    const { title, content, type = 'ANNOUNCEMENT', receiverId } = req.body;
+  const { title, content, type, receiverId } = req.valid.body;
 
-    if (!title || !content) {
-      return res.status(400).json({ message: 'Vui lòng điền tiêu đề và nội dung thông báo.' });
-    }
-
-    const notif = await prisma.notification.create({
-      data: {
-        senderId: req.user.id,
-        receiverId: receiverId ? parseInt(receiverId) : null,
-        title,
-        content,
-        type,
-      },
-    });
-
-    return res.status(201).json({
-      message: 'Gửi thông báo thành công!',
-      notification: notif,
-    });
-  } catch (error) {
-    console.error('Lỗi khi tạo thông báo:', error);
-    return res.status(500).json({ message: 'Lỗi khi gửi thông báo.' });
+  if (receiverId !== undefined) {
+    const receiver = await prisma.user.findUnique({ where: { id: receiverId }, select: { id: true } });
+    if (!receiver) throw notFound('Không tìm thấy người nhận.');
   }
+
+  const notification = await prisma.notification.create({
+    data: { senderId: req.user.id, receiverId: receiverId ?? null, title, content, type },
+  });
+  return res.status(201).json({ message: 'Gửi thông báo thành công!', notification });
 };
