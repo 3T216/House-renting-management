@@ -25,7 +25,8 @@ for (const suffix of ['', '-journal', '-wal', '-shm']) {
   fs.rmSync(dbFile + suffix, { force: true });
 }
 
-log('Tạo lại cấu trúc từ migration');
+log('Sinh Prisma Client và tạo lại cấu trúc từ migration');
+runOrFail('npx prisma generate', SERVER);
 runOrFail('npx prisma migrate deploy', SERVER);
 
 log('Nạp dữ liệu mẫu');

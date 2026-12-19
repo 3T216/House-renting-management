@@ -9,21 +9,22 @@ generator client {
 }
 
 model User {
-  id                    Int            @id @default(autoincrement())
-  email                 String         @unique
+  id                    Int                @id @default(autoincrement())
+  email                 String             @unique
   password              String
   fullName              String
   phone                 String?
-  role                  String         @default("TENANT") // LANDLORD | TENANT
+  role                  String             @default("TENANT") // LANDLORD | TENANT
   avatarUrl             String?
-  identityCard          String?        // CCCD / CMND
-  createdAt             DateTime       @default(now())
-  
+  identityCard          String?            // CCCD / CMND
+  createdAt             DateTime           @default(now())
+
   contracts             Contract[]
   feedbacks             Feedback[]
   feedbackReplies       FeedbackReply[]
-  sentNotifications     Notification[] @relation("SentNotifications")
-  receivedNotifications Notification[] @relation("ReceivedNotifications")
+  sentNotifications     Notification[]     @relation("SentNotifications")
+  receivedNotifications Notification[]     @relation("ReceivedNotifications")
+  notificationReads     NotificationRead[]
 }
 
 model Room {
@@ -32,7 +33,7 @@ model Room {
   floor           Int
   area            Float            // m2
   basePrice       Float            // VND / thang
-  status          String           @default("VACANT") // VACANT | RENTED | MAINTENANCE
+  status          String           @default("VACANT") // VACANT | RENTED | MAINTENANCE | INACTIVE
   maxOccupants    Int              @default(2)
   description     String?
   amenities       String?          // Dieu hoa, Nong lanh, Tu lanh, Ban cong...
@@ -42,22 +43,44 @@ model Room {
   utilityReadings UtilityReading[]
   invoices        Invoice[]
   feedbacks       Feedback[]
+  expenses        Expense[]
 }
 
 model Contract {
-  id            Int       @id @default(autoincrement())
-  roomId        Int
-  tenantId      Int
-  startDate     DateTime
-  endDate       DateTime
-  depositAmount Float     // Tien coc
-  monthlyRent   Float     // Gia thue thoa thuan
-  status        String    @default("ACTIVE") // ACTIVE | EXPIRED | TERMINATED
-  createdAt     DateTime  @default(now())
+  id             Int                @id @default(autoincrement())
+  roomId         Int
+  tenantId       Int
+  startDate      DateTime
+  endDate        DateTime
+  depositAmount  Float              // Tien coc
+  monthlyRent    Float              // Gia thue thoa thuan
+  status         String             @default("ACTIVE") // ACTIVE | EXPIRED | TERMINATED
+  terminatedAt   DateTime?
+  damageFee      Float              @default(0) // Tien den bu hu hong khi tra phong
+  depositRefund  Float?             // Tien coc hoan lai khi quyet toan
+  settlementNote String?
+  createdAt      DateTime           @default(now())
 
-  room          Room      @relation(fields: [roomId], references: [id], onDelete: Cascade)
-  tenant        User      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  invoices      Invoice[]
+  room           Room               @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  tenant         User               @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  invoices       Invoice[]
+  occupants      ContractOccupant[]
+
+  @@index([roomId, status])
+  @@index([tenantId])
+}
+
+// Nguoi o cung, khong tinh nguoi dung ten tren hop dong
+model ContractOccupant {
+  id           Int      @id @default(autoincrement())
+  contractId   Int
+  fullName     String
+  phone        String?
+  identityCard String?
+
+  contract     Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+
+  @@index([contractId])
 }
 
 model UtilityReading {
@@ -69,9 +92,12 @@ model UtilityReading {
   electricityNew Float
   waterOld       Float
   waterNew       Float
+  meterReplaced  Boolean  @default(false) // Thay dong ho: so cu do nguoi dung nhap
   recordedAt     DateTime @default(now())
 
-  room           Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  room           Room     @relation(fields: [roomId], references: [id], onDelete: Restrict)
+
+  @@unique([roomId, month, year])
 }
 
 model Invoice {
@@ -81,34 +107,43 @@ model Invoice {
   month             Int
   year              Int
   roomCharge        Float
+  electricityUsage  Float     @default(0) // So kWh tieu thu luc lap hoa don
+  waterUsage        Float     @default(0) // So m3 tieu thu luc lap hoa don
+  electricityRate   Float     @default(0) // Don gia luc lap hoa don
+  waterRate         Float     @default(0)
   electricityCharge Float
   waterCharge       Float
   internetCharge    Float     @default(0)
   trashCharge       Float     @default(0)
   otherCharge       Float     @default(0)
   totalAmount       Float
-  status            String    @default("UNPAID") // UNPAID | PENDING_APPROVAL | PAID | OVERDUE
+  status            String    @default("UNPAID") // UNPAID | PENDING_APPROVAL | PAID | OVERDUE | CANCELLED
   dueDate           DateTime
   paidAt            DateTime?
-  paymentMethod     String?   // CASH | BANK_TRANSFER | QR
-  paymentProofUrl   String?
+  paymentMethod     String?   // CASH | BANK_TRANSFER | QR | DEPOSIT (de trong khi chua tra)
+  paymentProofUrl   String?   // Ten tep anh bien lai trong thu muc uploads, khong phai duong dan cong khai
+  rejectReason      String?
+  note              String?
   createdAt         DateTime  @default(now())
 
-  contract          Contract  @relation(fields: [contractId], references: [id], onDelete: Cascade)
-  room              Room      @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  contract          Contract  @relation(fields: [contractId], references: [id], onDelete: Restrict)
+  room              Room      @relation(fields: [roomId], references: [id], onDelete: Restrict)
+
+  @@unique([contractId, month, year])
+  @@index([status, dueDate])
 }
 
 model Feedback {
-  id            Int       @id @default(autoincrement())
+  id            Int             @id @default(autoincrement())
   userId        Int
   roomId        Int
   title         String
   content       String
-  category      String    @default("REPAIR") // REPAIR | NOISE | HYGIENE | BILLING | OTHER
-  status        String    @default("PENDING") // PENDING | IN_PROGRESS | RESOLVED
+  category      String          @default("REPAIR") // REPAIR | NOISE | HYGIENE | BILLING | OTHER
+  status        String          @default("PENDING") // PENDING | IN_PROGRESS | RESOLVED
   landlordReply String?
   resolvedAt    DateTime?
-  createdAt     DateTime  @default(now())
+  createdAt     DateTime        @default(now())
 
   user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   room          Room            @relation(fields: [roomId], references: [id], onDelete: Cascade)
@@ -127,15 +162,58 @@ model FeedbackReply {
 }
 
 model Notification {
-  id         Int      @id @default(autoincrement())
+  id         Int                @id @default(autoincrement())
   senderId   Int
-  receiverId Int?     // null = gui toan bo khu tro
+  receiverId Int?               // null = gui toan bo khu tro
   title      String
   content    String
-  type       String   @default("ANNOUNCEMENT") // BILL | ANNOUNCEMENT | ALERT
-  isRead     Boolean  @default(false)
-  createdAt  DateTime @default(now())
+  type       String             @default("ANNOUNCEMENT") // BILL | ANNOUNCEMENT | ALERT
+  createdAt  DateTime           @default(now())
 
-  sender     User     @relation("SentNotifications", fields: [senderId], references: [id], onDelete: Cascade)
-  receiver   User?    @relation("ReceivedNotifications", fields: [receiverId], references: [id], onDelete: Cascade)
+  sender     User               @relation("SentNotifications", fields: [senderId], references: [id], onDelete: Cascade)
+  receiver   User?              @relation("ReceivedNotifications", fields: [receiverId], references: [id], onDelete: Cascade)
+  reads      NotificationRead[]
+}
+
+// Trang thai da doc luu rieng tung nguoi, de thong bao chung khong thanh "da doc" cho ca khu
+model NotificationRead {
+  id             Int          @id @default(autoincrement())
+  notificationId Int
+  userId         Int
+  readAt         DateTime     @default(now())
+
+  notification   Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([notificationId, userId])
+  @@index([userId])
+}
+
+// Cai dat chung cua khu tro: mot dong duy nhat, id = 1
+model Setting {
+  id              Int      @id @default(1)
+  electricityRate Float    @default(3500)
+  waterRate       Float    @default(25000)
+  internetRate    Float    @default(100000)
+  trashRate       Float    @default(30000)
+  bankId          String   @default("")
+  bankName        String   @default("")
+  bankAccountNo   String   @default("")
+  bankAccountName String   @default("")
+  updatedAt       DateTime @updatedAt
+}
+
+model Expense {
+  id        Int      @id @default(autoincrement())
+  title     String
+  category  String   @default("OTHER") // REPAIR | UTILITY | SALARY | TAX | OTHER
+  amount    Float
+  spentAt   DateTime
+  roomId    Int?
+  note      String?
+  createdAt DateTime @default(now())
+
+  room      Room?    @relation(fields: [roomId], references: [id], onDelete: SetNull)
+
+  @@index([spentAt])
 }
