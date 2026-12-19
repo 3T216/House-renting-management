@@ -2610,3 +2610,54 @@ button, input, select, textarea {
   flex-wrap: wrap;
   gap: 8px;
 }
+
+/* Trang Chi phí, Cài đặt, Thông báo khu trọ (pages/landlord/Expenses, Settings, Announcements) */
+.total-card {
+  max-width: 420px;
+}
+
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.settings-page {
+  max-width: 880px;
+}
+
+.audience-set {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  border: none;
+  margin-bottom: 16px;
+}
+
+.audience-set legend {
+  width: 100%;
+  margin-bottom: 6px;
+}
+
+.audience-opt {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  background: #ffffff;
+}
+
+.audience-opt.on {
+  border-color: var(--color-primary);
+  background: var(--color-primary-light);
+  color: var(--color-primary-hover);
+}
+
+.audience-opt input {
+  accent-color: var(--color-primary);
+}
