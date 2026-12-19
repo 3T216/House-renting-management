@@ -2599,3 +2599,14 @@ button, input, select, textarea {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Chuông thông báo: dòng đầu có nút "Đánh dấu đã đọc tất cả" */
+.notif-head {
+  padding: 12px 16px;
+  border-bottom: 1px solid #f1f5f9;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}

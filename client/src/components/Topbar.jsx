@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Bell, CheckCircle, AlertCircle, Info, RefreshCw, Menu } from 'lucide-react';
+import { Bell, CheckCircle, AlertCircle, Info, RefreshCw, Menu, CheckCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from './Toast';
 import { formatDate } from '../utils/format';
@@ -12,11 +12,12 @@ export default function Topbar({
   menuOpen = false,
   menuButtonRef,
 }) {
-  const { user, login } = useAuth();
+  const { user, login, demoMode } = useAuth();
   const toast = useToast();
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [showNotifDropdown, setShowNotifDropdown] = useState(false);
+  const [markingAll, setMarkingAll] = useState(false);
   const notifRef = useRef(null);
 
   const fetchNotifications = async () => {
@@ -57,11 +58,23 @@ export default function Topbar({
       await api.put(`/notifications/${id}/read`);
       fetchNotifications();
     } catch (err) {
-      console.error(err);
+      toast.error(getErrorMessage(err, 'Không đánh dấu được thông báo này.'));
     }
   };
 
-  // Nút chuyển đổi nhanh tài khoản thử nghiệm
+  const markAllRead = async () => {
+    setMarkingAll(true);
+    try {
+      await api.put('/notifications/read-all');
+      await fetchNotifications();
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Không đánh dấu được các thông báo.'));
+    } finally {
+      setMarkingAll(false);
+    }
+  };
+
+  // Nút chuyển đổi nhanh tài khoản thử nghiệm (chỉ hiện khi máy chủ bật DEMO_MODE)
   const handleQuickSwitch = async (targetEmail, targetPassword) => {
     try {
       const res = await api.post('/auth/login', {
@@ -105,7 +118,7 @@ export default function Topbar({
 
       <div className="topbar-right">
         {/* Nút Demo Switcher */}
-        {user?.role === 'LANDLORD' ? (
+        {demoMode && (user?.role === 'LANDLORD' ? (
           <button
             type="button"
             onClick={() => handleQuickSwitch('hoang.nam@gmail.com', '123456')}
@@ -125,7 +138,7 @@ export default function Topbar({
           >
             <RefreshCw size={14} /> <span className="topbar-switch-label">Chuyển sang Chủ trọ (Admin)</span>
           </button>
-        )}
+        ))}
 
         {/* Chuông thông báo */}
         <div className="notif-wrapper" ref={notifRef}>
@@ -142,17 +155,19 @@ export default function Topbar({
 
           {showNotifDropdown && (
             <div className="notif-dropdown">
-              <div
-                style={{
-                  padding: '12px 16px',
-                  borderBottom: '1px solid #f1f5f9',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                }}
-              >
-                <span style={{ fontWeight: 700, fontSize: '14px', color: '#0f172a' }}>Thông báo mới</span>
-                <span style={{ fontSize: '12px', color: '#64748b' }}>{unreadCount} chưa đọc</span>
+              <div className="notif-head">
+                <div>
+                  <span style={{ fontWeight: 700, fontSize: '14px', color: '#0f172a' }}>Thông báo mới</span>
+                  <span style={{ fontSize: '12px', color: '#64748b', marginLeft: '8px' }}>{unreadCount} chưa đọc</span>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={markAllRead}
+                  disabled={markingAll || unreadCount === 0}
+                >
+                  <CheckCheck size={14} /> {markingAll ? 'Đang lưu...' : 'Đánh dấu đã đọc tất cả'}
+                </button>
               </div>
 
               <div className="notif-list">
