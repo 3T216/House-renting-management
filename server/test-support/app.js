@@ -27,6 +27,7 @@ export async function startTestServer(env = {}) {
     DATABASE_URL: `file:${dbFile.replace(/\\/g, '/')}`,
     JWT_SECRET: 'khoa-chi-dung-cho-test-0123456789abcdef',
     DEMO_MODE: 'true',
+    CORS_ORIGIN: '',
     UPLOADS_DIR: uploadsDir,
     ELECTRICITY_RATE: '3500',
     WATER_RATE: '25000',
