@@ -289,17 +289,15 @@ Lệnh chỉ có trong thư mục `server`, gọi từ gốc bằng `npm --prefi
 | `npm --prefix server run db:deploy` | Chỉ áp các migration chưa áp (`prisma migrate deploy`), không hỏi gì, không xóa gì |
 | `npm --prefix server run db:generate` | Sinh lại Prisma Client |
 
-Ghi chú về tham số: ở thư mục gốc, `npm run db:seed -- --force`, `npm run db:migrate -- --name ten` và `npm run db:studio -- --port 5455` **không chuyển được tham số** xuống lệnh bên dưới, vì lệnh ngoài gọi `npm --prefix server run ...` mà không có dấu `--` ở cuối.
-Npm nuốt tham số: `--force` in `npm warn using --force Recommended protections disabled.` và việc nạp mẫu bị bỏ qua, còn `--help` hiện trợ giúp của npm thay vì của Prisma.
-Cách đúng là đi thẳng vào `server`:
+Ghi chú về tham số: đặt tham số sau dấu `--`, chạy ngay ở thư mục gốc:
 
 ```bash
-npm --prefix server run db:seed -- --force
-npm --prefix server run db:migrate -- --name ten-migration
+npm run db:seed -- --force
+npm run db:migrate -- --name ten-migration
+npm run db:studio -- --port 5455
 ```
 
 `db:seed -- --force` xóa **toàn bộ** dữ liệu rồi nạp lại mẫu, cùng hậu quả với `db:reset`.
-Riêng `create-landlord` thì dùng được ngay từ gốc vì tệp `package.json` đã xử lý.
 
 ## 6. Tệp `server/.env`
 
@@ -484,7 +482,7 @@ Cổng mặc định 5555 `[chưa thử đúng cổng này trên máy kiểm]`; 
 Muốn đổi cổng hoặc không tự mở trình duyệt:
 
 ```bash
-npm --prefix server run db:studio -- --port 5455 --browser none
+npm run db:studio -- --port 5455 --browser none
 ```
 
 Cẩn thận: sửa trong Studio là ghi thẳng vào dữ liệu, không có nút hoàn tác.
@@ -711,7 +709,7 @@ Chỉ có **một** tài khoản chủ trọ: lệnh tạo mới (`--email`, `--
 
 ## 14. Đã thử gì, chưa thử gì
 
-Mốc kiểm: 19/12/2026, máy Windows 11, Node 22.23.1, npm 10.9.8, Git 2.52.0, mã chạy ở commit `3c297fe` (các commit sau đó chỉ sửa tài liệu), trên một bản clone mới làm lại từ đầu sau khi tài liệu được commit.
+Mốc kiểm: 19/12/2026, máy Windows 11, Node 22.23.1, npm 10.9.8, Git 2.52.0, mã chạy ở commit `3c297fe` (sau đó có thêm vài bản sửa giao diện và lệnh npm, đã thử riêng), trên một bản clone mới làm lại từ đầu sau khi tài liệu được commit.
 Bản clone lấy từ cây làm việc cục bộ thay vì từ GitHub, nên lệnh `git clone` với địa chỉ GitHub trong mục 2 chưa chạy lại bằng đường mạng.
 
 **Đã chạy thật trên máy đó và thấy đúng như tài liệu:**
