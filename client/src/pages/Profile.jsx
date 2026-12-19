@@ -14,10 +14,13 @@ import {
   Shield,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../components/Toast';
+import { getErrorMessage } from '../utils/error';
 import api from '../services/api';
 
 export default function Profile() {
   const { user, updateUser, isLandlord } = useAuth();
+  const toast = useToast();
 
   // Form thông tin cá nhân
   const [fullName, setFullName] = useState(user?.fullName || '');
@@ -45,7 +48,7 @@ export default function Profile() {
         setIdentityCard(me.identityCard || '');
         setAvatarUrl(me.avatarUrl || '');
       } catch (err) {
-        console.error('Lỗi tải thông tin cá nhân:', err);
+        toast.error(getErrorMessage(err, 'Không tải được thông tin cá nhân mới nhất.'));
       }
     };
     fetchProfile();
@@ -140,7 +143,7 @@ export default function Profile() {
           border: 'none',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '20px', minWidth: 0 }}>
           <img
             src={displayAvatar}
             alt={fullName || user?.fullName}
@@ -151,9 +154,10 @@ export default function Profile() {
               objectFit: 'cover',
               border: '3px solid rgba(255,255,255,0.25)',
               backgroundColor: '#ffffff',
+              flexShrink: 0,
             }}
           />
-          <div>
+          <div style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
               <h2 style={{ fontSize: '22px', fontWeight: 800, color: '#ffffff' }}>
                 {user?.fullName}
@@ -187,7 +191,7 @@ export default function Profile() {
                   gap: '6px',
                 }}
               >
-                <Home size={14} /> Đang thuê: <strong>Phòng {activeContract.room.roomNumber}</strong>
+                <Home size={14} /> Đang thuê: <strong>Phòng {activeContract.room.roomCode}</strong>
               </p>
             )}
           </div>

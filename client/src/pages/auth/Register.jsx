@@ -11,7 +11,6 @@ export default function Register() {
     phone: '',
     identityCard: '',
     password: '',
-    role: 'TENANT',
   });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -43,26 +42,8 @@ export default function Register() {
   };
 
   return (
-    <div
-      style={{
-        minHeight: '100vh',
-        background: 'linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '24px',
-      }}
-    >
-      <div
-        style={{
-          width: '100%',
-          maxWidth: '480px',
-          background: '#ffffff',
-          borderRadius: '20px',
-          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.35)',
-          padding: '36px 32px',
-        }}
-      >
+    <div className="auth-page">
+      <div className="auth-card" style={{ maxWidth: '480px' }}>
         <div style={{ textAlign: 'center', marginBottom: '24px' }}>
           <div
             style={{
@@ -137,7 +118,7 @@ export default function Register() {
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+          <div className="form-grid-2">
             <div className="form-group">
               <label className="form-label">Số điện thoại</label>
               <div style={{ position: 'relative' }}>
@@ -172,20 +153,13 @@ export default function Register() {
           </div>
 
           <div className="form-group">
-            <label className="form-label">Vai trò đăng ký</label>
-            <select name="role" value={formData.role} onChange={handleChange} className="form-select">
-              <option value="TENANT">Khách thuê phòng</option>
-              <option value="LANDLORD">Chủ nhà trọ</option>
-            </select>
-          </div>
-
-          <div className="form-group">
             <label className="form-label">Mật khẩu *</label>
             <div style={{ position: 'relative' }}>
               <input
                 type="password"
                 name="password"
                 required
+                minLength={6}
                 placeholder="Tối thiểu 6 ký tự"
                 value={formData.password}
                 onChange={handleChange}
