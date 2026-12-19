@@ -219,7 +219,7 @@ export default function Contracts() {
       {/* Bảng danh sách hợp đồng */}
       <div className="card" style={{ padding: 0 }}>
         <div className="table-container">
-          <table className="data-table">
+          <table className="data-table table-stack">
             <thead>
               <tr>
                 {sortHeader('roomCode', 'Mã phòng')}
@@ -245,11 +245,11 @@ export default function Contracts() {
               ) : (
                 sortedContracts.map((c) => (
                   <tr key={c.id}>
-                    <td>
+                    <td data-label="Phòng">
                       <strong style={{ fontSize: '15px', color: '#4f46e5' }}>{c.room?.roomCode}</strong>
                       <span style={{ fontSize: '11px', color: '#64748b', display: 'block' }}>Tầng {c.room?.floor}</span>
                     </td>
-                    <td>
+                    <td data-label="Người thuê">
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <img
                           src={c.tenant?.avatarUrl || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(c.tenant?.fullName || '')}`}
@@ -264,7 +264,7 @@ export default function Contracts() {
                         </div>
                       </div>
                     </td>
-                    <td>
+                    <td data-label="Thời hạn">
                       <div style={{ fontSize: '12px', whiteSpace: 'nowrap' }}>
                         {formatDate(c.startDate)} <span style={{ color: '#94a3b8' }}>đến</span> {formatDate(c.endDate)}
                       </div>
@@ -276,14 +276,14 @@ export default function Contracts() {
                         )}
                       </div>
                     </td>
-                    <td>
+                    <td data-label="Giá thuê / Cọc">
                       <strong style={{ color: '#059669' }}>{formatMoney(c.monthlyRent)}</strong>
                       <span className="cell-note">Cọc {formatMoney(c.depositAmount)}</span>
                     </td>
-                    <td>
+                    <td data-label="Trạng thái">
                       <StatusBadge type="contract" status={c.status} />
                     </td>
-                    <td>
+                    <td data-label="Thao tác">
                       <div className="row-actions">
                         <button
                           type="button"

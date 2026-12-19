@@ -314,7 +314,7 @@ export default function TenantPortal({ section = 'room' }) {
         </div>
 
         <div className="table-container">
-          <table className="data-table">
+          <table className="data-table table-stack">
             <thead>
               <tr>
                 <th>Kỳ tháng</th>
@@ -344,29 +344,29 @@ export default function TenantPortal({ section = 'room' }) {
 
                   return (
                     <tr key={inv.id}>
-                      <td>
+                      <td data-label="Kỳ tháng">
                         <strong>Tháng {inv.month}/{inv.year}</strong>
                         {inv.room?.roomCode && <span className="cell-note">Phòng {inv.room.roomCode}</span>}
                       </td>
-                      <td>{formatMoney(inv.roomCharge)}</td>
-                      <td style={{ fontSize: '12px', color: '#64748b' }}>
+                      <td data-label="Tiền phòng">{formatMoney(inv.roomCharge)}</td>
+                      <td style={{ fontSize: '12px', color: '#64748b' }} data-label="Điện / Nước">
                         Điện: {formatMoney(inv.electricityCharge)} • Nước: {formatMoney(inv.waterCharge)}
                       </td>
-                      <td>
+                      <td data-label="Tổng thanh toán">
                         <strong style={{ fontSize: '16px', color: '#4f46e5' }}>
                           {formatMoney(inv.totalAmount)}
                         </strong>
                       </td>
-                      <td style={{ fontSize: '13px', color: '#64748b' }}>{formatDate(inv.dueDate)}</td>
-                      <td>
+                      <td style={{ fontSize: '13px', color: '#64748b' }} data-label="Hạn chót">{formatDate(inv.dueDate)}</td>
+                      <td data-label="Trạng thái">
                         <StatusBadge type="invoice" status={inv.status} />
                         {isPayable && inv.rejectReason && (
                           <span className="reject-note">
-                            <strong>Chủ trọ từ chối biên lai:</strong> {inv.rejectReason}. Bạn có thể nộp lại.
+                            <strong>Chủ trọ từ chối biên lai:</strong> {/[.!?…]\s*$/.test(inv.rejectReason) ? inv.rejectReason.trim() : `${inv.rejectReason.trim()}.`} Bạn có thể nộp lại.
                           </span>
                         )}
                       </td>
-                      <td>
+                      <td data-label="Hành động">
                         <button
                           type="button"
                           onClick={() => openInvoice(inv.id)}
