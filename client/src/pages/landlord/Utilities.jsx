@@ -382,7 +382,7 @@ export default function Utilities() {
                   <MeterBlock kind="w" row={row} draft={draft} ev={ev} rates={rates} disabled={disabled} onChange={(p) => changeDraft(row.roomId, p)} />
 
                   <div className="read-extra">
-                    <label className="check-row">
+                    <label className="meter-check">
                       <input
                         type="checkbox"
                         checked={draft.replaced}

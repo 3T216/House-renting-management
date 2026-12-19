@@ -1292,6 +1292,7 @@ button, input, select, textarea {
 }
 
 .field-hint {
+  display: block;
   font-size: 12px;
   line-height: 1.45;
   color: var(--text-muted);
@@ -1362,147 +1363,6 @@ button, input, select, textarea {
 
 .callout a {
   color: inherit;
-
-/* ==========================================================================
-   Phần tiền: thành phần dùng chung cho Hóa đơn, Điện nước, Chi phí, Cài đặt,
-   Thông báo, Tổng quan (components/money/* và các trang tương ứng)
-   ========================================================================== */
-
-.page-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  min-width: 0;
-}
-
-.page-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  flex-wrap: wrap;
-  gap: 12px 16px;
-}
-
-.page-title {
-  font-size: 20px;
-  font-weight: 800;
-  color: var(--text-main);
-}
-
-.page-sub {
-  font-size: 13px;
-  color: var(--text-muted);
-  margin-top: 2px;
-}
-
-.page-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.filter-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px 16px;
-}
-
-.filter-bar .period-picker {
-  margin-bottom: 0;
-  min-width: min(100%, 340px);
-}
-
-.tab-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.period-picker {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-  margin-bottom: 16px;
-}
-
-.period-field {
-  min-width: 0;
-}
-
-.period-field .form-label {
-  margin-bottom: 4px;
-}
-
-.row-muted td {
-  color: var(--text-subtle);
-}
-
-.room-code {
-  font-size: 15px;
-  color: var(--color-primary);
-}
-
-.cell-sub {
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.nowrap {
-  white-space: nowrap;
-}
-
-.field-hint {
-  display: block;
-  font-size: 12px;
-  color: var(--text-muted);
-  margin-top: 4px;
-}
-
-.field-error {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--color-danger-text);
-  margin-top: 6px;
-}
-
-.section-title {
-  font-size: 14px;
-  font-weight: 700;
-  color: #334155;
-  margin: 18px 0 8px;
-}
-
-.notice-box {
-  display: flex;
-  gap: 8px;
-  align-items: flex-start;
-  margin-top: 12px;
-  padding: 10px 12px;
-  border-radius: var(--radius-md);
-  font-size: 13px;
-  background: #f1f5f9;
-  color: #475569;
-  overflow-wrap: anywhere;
-}
-
-.notice-box.ok {
-  background: var(--color-success-light);
-  color: var(--color-success-text);
-}
-
-.notice-box.warn {
-  background: var(--color-warning-light);
-  color: var(--color-warning-text);
-}
-
-.notice-box.danger {
-  background: var(--color-danger-light);
-  color: var(--color-danger-text);
-}
-
-.inline-link {
-  color: var(--color-primary);
   font-weight: 700;
   text-decoration: underline;
 }
@@ -1793,21 +1653,6 @@ button, input, select, textarea {
 
 .btn-danger-outline {
   color: #dc2626;
-
-.inline-form {
-  margin-top: 16px;
-  padding: 14px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  background: #f8fafc;
-}
-
-.inline-form .modal-footer {
-  margin-top: 12px;
-}
-
-.btn-danger-outline {
-  color: var(--color-danger-text);
   border-color: #fecaca;
 }
 
@@ -1835,9 +1680,323 @@ button, input, select, textarea {
 }
 
 .detail-grid dt {
+  font-size: 12px;
+  color: var(--text-muted);
+}
 
+.detail-grid dd {
+  margin: 2px 0 0;
+  font-size: 14px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.detail-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.room-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  background: #f8fafc;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-full);
+  font-size: 13px;
+}
+
+/* Chi tiết phòng: người ở cùng */
+.room-occupants {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 10px;
+  font-size: 13px;
+  color: #334155;
+}
+
+.room-occupants strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Phản ánh của chủ trọ: lịch sử trao đổi trong hộp trả lời */
+.reply-history {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 180px;
+  overflow-y: auto;
+  margin-bottom: 16px;
+  padding: 10px 12px;
+  background: #eef2ff;
+  border-left: 3px solid var(--color-primary);
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+.reply-history p {
+  margin: 0;
+  color: #1e293b;
+  overflow-wrap: anywhere;
+}
+
+.reply-history p span {
+  display: block;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+/* Cổng khách: người ở cùng, lý do từ chối biên lai */
+.portal-occupants {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid #f1f5f9;
+}
+
+.portal-occupants h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.portal-occupants > p {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.reject-note {
+  display: block;
+  max-width: 260px;
+  margin-top: 6px;
+  padding: 6px 8px;
   background: var(--color-danger-light);
-  border-color: #fca5a5;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--color-danger-text);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.settle-muted {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.contract-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
+  gap: 16px 20px;
+}
+
+/* Bảng trên điện thoại: mỗi dòng thành một thẻ, nhãn cột hiện trước giá trị */
+@media (max-width: 560px) {
+  .table-stack thead {
+    display: none;
+  }
+
+  .table-stack,
+  .table-stack tbody,
+  .table-stack tr,
+  .table-stack td {
+    display: block;
+    width: 100%;
+  }
+
+  .table-stack tr {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .table-stack tr:last-child {
+    border-bottom: 0;
+  }
+
+  .table-stack td {
+    padding: 6px 0;
+    border: 0;
+  }
+
+  .table-stack td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 2px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  .table-stack tr:hover td {
+    background: transparent;
+  }
+}
+
+/* ==========================================================================
+   Phần tiền: thành phần dùng chung cho Hóa đơn, Điện nước, Chi phí, Cài đặt,
+   Thông báo, Tổng quan (components/money/* và các trang tương ứng)
+   ========================================================================== */
+
+.page-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.page-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+}
+
+.page-title {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--text-main);
+}
+
+.page-sub {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 16px;
+}
+
+.filter-bar .period-picker {
+  margin-bottom: 0;
+  min-width: min(100%, 340px);
+}
+
+.tab-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.period-picker {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.period-field {
+  min-width: 0;
+}
+
+.period-field .form-label {
+  margin-bottom: 4px;
+}
+
+.row-muted td {
+  color: var(--text-subtle);
+}
+
+.room-code {
+  font-size: 15px;
+  color: var(--color-primary);
+}
+
+.cell-sub {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.field-error {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-danger-text);
+  margin-top: 6px;
+}
+
+.section-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #334155;
+  margin: 18px 0 8px;
+}
+
+.notice-box {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  background: #f1f5f9;
+  color: #475569;
+  overflow-wrap: anywhere;
+}
+
+.notice-box.ok {
+  background: var(--color-success-light);
+  color: var(--color-success-text);
+}
+
+.notice-box.warn {
+  background: var(--color-warning-light);
+  color: var(--color-warning-text);
+}
+
+.notice-box.danger {
+  background: var(--color-danger-light);
+  color: var(--color-danger-text);
+}
+
+.inline-link {
+  color: var(--color-primary);
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.inline-form {
+  margin-top: 16px;
+  padding: 14px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: #f8fafc;
+}
+
+.inline-form .modal-footer {
+  margin-top: 12px;
 }
 
 /* Bảng từng khoản của hóa đơn */
@@ -1919,10 +2078,6 @@ button, input, select, textarea {
   font-size: 12px;
   color: var(--text-muted);
 }
-
-.detail-grid dd {
-  margin: 2px 0 0;
-  font-size: 14px;
 
 .detail-head .badge {
   align-self: flex-start;
@@ -2115,163 +2270,6 @@ button, input, select, textarea {
   font-weight: 700;
   overflow-wrap: anywhere;
 }
-
-.detail-heading {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 8px;
-  font-size: 14px;
-  font-weight: 800;
-}
-
-.chip-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.room-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 8px;
-  background: #f8fafc;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-full);
-  font-size: 13px;
-}
-
-/* Chi tiết phòng: người ở cùng */
-.room-occupants {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin-top: 10px;
-  font-size: 13px;
-  color: #334155;
-}
-
-.room-occupants strong {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-/* Phản ánh của chủ trọ: lịch sử trao đổi trong hộp trả lời */
-.reply-history {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  max-height: 180px;
-  overflow-y: auto;
-  margin-bottom: 16px;
-  padding: 10px 12px;
-  background: #eef2ff;
-  border-left: 3px solid var(--color-primary);
-  border-radius: 6px;
-  font-size: 12px;
-}
-
-.reply-history p {
-  margin: 0;
-  color: #1e293b;
-  overflow-wrap: anywhere;
-}
-
-.reply-history p span {
-  display: block;
-  font-size: 11px;
-  color: var(--text-muted);
-}
-
-/* Cổng khách: người ở cùng, lý do từ chối biên lai */
-.portal-occupants {
-  margin-top: 18px;
-  padding-top: 14px;
-  border-top: 1px solid #f1f5f9;
-}
-
-.portal-occupants h3 {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 8px;
-  font-size: 14px;
-  font-weight: 800;
-}
-
-.portal-occupants > p {
-  font-size: 13px;
-  color: var(--text-muted);
-}
-
-.reject-note {
-  display: block;
-  max-width: 260px;
-  margin-top: 6px;
-  padding: 6px 8px;
-  background: var(--color-danger-light);
-  border-radius: 6px;
-  font-size: 12px;
-  line-height: 1.4;
-  color: var(--color-danger-text);
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
-.settle-muted {
-  color: var(--text-muted);
-  font-style: italic;
-}
-
-.contract-facts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
-  gap: 16px 20px;
-}
-
-/* Bảng trên điện thoại: mỗi dòng thành một thẻ, nhãn cột hiện trước giá trị */
-@media (max-width: 560px) {
-  .table-stack thead {
-    display: none;
-  }
-
-  .table-stack,
-  .table-stack tbody,
-  .table-stack tr,
-  .table-stack td {
-    display: block;
-    width: 100%;
-  }
-
-  .table-stack tr {
-    padding: 10px 14px;
-    border-bottom: 1px solid var(--border-color);
-  }
-
-  .table-stack tr:last-child {
-    border-bottom: 0;
-  }
-
-  .table-stack td {
-    padding: 6px 0;
-    border: 0;
-  }
-
-  .table-stack td[data-label]::before {
-    content: attr(data-label);
-    display: block;
-    margin-bottom: 2px;
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.02em;
-    text-transform: uppercase;
-    color: var(--text-muted);
-  }
-
-  .table-stack tr:hover td {
-    background: transparent;
 
 .code-acc {
   background: #f1f5f9;
@@ -2496,7 +2494,7 @@ button, input, select, textarea {
   padding-top: 4px;
 }
 
-.check-row {
+.meter-check {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -2505,7 +2503,7 @@ button, input, select, textarea {
   cursor: pointer;
 }
 
-.check-row input {
+.meter-check input {
   width: 18px;
   height: 18px;
   accent-color: var(--color-primary);
@@ -2614,12 +2612,6 @@ button, input, select, textarea {
 /* Trang Chi phí, Cài đặt, Thông báo khu trọ (pages/landlord/Expenses, Settings, Announcements) */
 .total-card {
   max-width: 420px;
-}
-
-.row-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
 }
 
 .settings-page {

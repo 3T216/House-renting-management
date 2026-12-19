@@ -9,9 +9,8 @@ import EmptyState from '../../components/EmptyState';
 import { formatDateTime } from '../../utils/format';
 import { getErrorMessage } from '../../utils/error';
 
-// Gửi thông báo cho cả khu hoặc một khách. Máy chủ chưa có API liệt kê thông báo đã gửi
-// (GET /notifications không trả thông báo do chính người gửi tạo), nên trang chỉ nhớ
-// những thông báo gửi từ lúc mở trang để chủ trọ biết mình vừa gửi gì.
+// Gửi thông báo cho cả khu hoặc một khách, và xem lại những thông báo đã soạn.
+// Danh sách đã gửi không gồm thông báo hệ thống tự sinh (hóa đơn, hợp đồng...).
 
 const TYPES = [
   { id: 'ANNOUNCEMENT', label: 'Thông báo thường' },
@@ -24,14 +23,17 @@ const emptyForm = { audience: 'ALL', receiverId: '', type: 'ANNOUNCEMENT', title
 
 export default function Announcements() {
   const toast = useToast();
-  const { data: tenants, loading, error, reload } = useLoad(async () => (await api.get('/tenants')).data);
+  const { data, loading, error, reload } = useLoad(async () => {
+    const [tenantRes, sentRes] = await Promise.all([api.get('/tenants'), api.get('/notifications/sent')]);
+    return { tenants: tenantRes.data, sent: sentRes.data };
+  });
   const [form, setForm] = useState(emptyForm);
   const [sending, setSending] = useState(false);
-  const [sent, setSent] = useState([]);
 
-  if (loading) return <Loading label="Đang tải danh sách khách..." />;
+  if (loading) return <Loading label="Đang tải thông báo..." />;
   if (error) return <ErrorState message={error} onRetry={reload} />;
 
+  const { tenants, sent } = data;
   const set = (patch) => setForm((f) => ({ ...f, ...patch }));
 
   const handleSubmit = async (e) => {
@@ -46,20 +48,9 @@ export default function Announcements() {
       const body = { title: form.title, content: form.content, type: form.type };
       if (form.audience === 'ONE') body.receiverId = Number(form.receiverId);
       const res = await api.post('/notifications', body);
-      const receiver = tenants.find((t) => String(t.id) === form.receiverId);
-      setSent((list) => [
-        {
-          id: res.data.notification?.id ?? Date.now(),
-          title: form.title,
-          content: form.content,
-          type: form.type,
-          to: form.audience === 'ALL' ? 'Cả khu trọ' : receiver?.fullName || 'Một khách thuê',
-          at: res.data.notification?.createdAt || new Date().toISOString(),
-        },
-        ...list,
-      ]);
       toast.success(res.data.message || 'Đã gửi thông báo.');
       setForm({ ...emptyForm, audience: form.audience, receiverId: form.receiverId });
+      reload();
     } catch (err) {
       toast.error(getErrorMessage(err, 'Không gửi được thông báo.'));
     } finally {
@@ -157,23 +148,20 @@ export default function Announcements() {
       </form>
 
       <div className="card">
-        <h3 className="card-title" style={{ marginBottom: 4 }}>
-          <Megaphone size={20} color="#4f46e5" /> Vừa gửi trong lần mở trang này
+        <h3 className="card-title" style={{ marginBottom: 12 }}>
+          <Megaphone size={20} color="#4f46e5" /> Thông báo đã gửi
         </h3>
-        <p className="field-hint" style={{ marginBottom: 12 }}>
-          Máy chủ chưa lưu danh sách thông báo đã gửi để xem lại, nên mục này mất khi bạn tải lại trang.
-        </p>
         {sent.length === 0 ? (
           <EmptyState compact icon={Megaphone} title="Bạn chưa gửi thông báo nào" />
         ) : (
-          <ul className="bulk-list" aria-label="Thông báo vừa gửi">
+          <ul className="bulk-list" aria-label="Thông báo đã gửi">
             {sent.map((s) => (
               <li key={s.id} className="bulk-row">
                 <div className="bulk-row-main">
                   <strong>{s.title}</strong>
                   <span className="bulk-row-sub">{s.content}</span>
                   <span className="bulk-row-sub">
-                    Gửi cho: {s.to} · {TYPE_LABELS[s.type]} · {formatDateTime(s.at)}
+                    Gửi cho: {s.receiver ? s.receiver.fullName : 'Cả khu trọ'} · {TYPE_LABELS[s.type]} · {formatDateTime(s.createdAt)}
                   </span>
                 </div>
               </li>

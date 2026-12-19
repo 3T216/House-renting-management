@@ -7,7 +7,7 @@ import { formatMoney, formatNumber } from '../../utils/format';
 //
 // Đơn giá điện nước là đơn giá đã chụp lúc lập hóa đơn, nên đổi giá ở Cài đặt không làm đổi bảng này.
 
-function UtilityLine({ title, unit, reading, usage, rate, charge, replaced }) {
+function UtilityLine({ title, unit, reading, usage, rate, charge, replaced, carried }) {
   const old = reading ? formatNumber(reading[`${unit.key}Old`]) : null;
   const next = reading ? formatNumber(reading[`${unit.key}New`]) : null;
   return (
@@ -15,14 +15,14 @@ function UtilityLine({ title, unit, reading, usage, rate, charge, replaced }) {
       <div className="inv-line-text">
         <div className="inv-line-main">{title}</div>
         <div className="inv-line-sub">
-          {reading ? (
+          {carried ? 'Đã tính ở hợp đồng trước của phòng' : reading ? (
             <>
               Số cũ {old} → số mới {next}
               {replaced ? ' (có thay đồng hồ)' : ''}
               <br />
             </>
           ) : null}
-          {formatNumber(usage)} {unit.label} × {formatMoney(rate)}
+          {!carried && `${formatNumber(usage)} ${unit.label} × ${formatMoney(rate)}`}
         </div>
       </div>
       <div className="inv-line-amount">{formatMoney(charge)}</div>
@@ -52,6 +52,7 @@ export default function InvoiceBreakdown({ invoice }) {
         rate={electricityRate}
         charge={invoice.electricityCharge}
         replaced={replaced}
+        carried={Boolean(invoice.usageCarried)}
       />
       <UtilityLine
         title="Tiền nước"
@@ -61,6 +62,7 @@ export default function InvoiceBreakdown({ invoice }) {
         rate={waterRate}
         charge={invoice.waterCharge}
         replaced={replaced}
+        carried={Boolean(invoice.usageCarried)}
       />
       <li className="inv-line">
         <div className="inv-line-text">
