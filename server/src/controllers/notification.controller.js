@@ -2,14 +2,17 @@ import prisma from '../prisma.js';
 
 export const getNotifications = async (req, res) => {
   try {
-    const notifications = await prisma.notification.findMany({
+    const rows = await prisma.notification.findMany({
       where: {
         OR: [{ receiverId: req.user.id }, { receiverId: null }],
       },
       orderBy: { createdAt: 'desc' },
       take: 20,
+      include: { reads: { where: { userId: req.user.id }, select: { id: true } } },
     });
 
+    // Trạng thái đã đọc tính riêng cho người đang xem
+    const notifications = rows.map(({ reads, ...n }) => ({ ...n, isRead: reads.length > 0 }));
     const unreadCount = notifications.filter((n) => !n.isRead).length;
 
     return res.json({
@@ -26,9 +29,10 @@ export const markAsRead = async (req, res) => {
   try {
     const { id } = req.params;
 
-    await prisma.notification.update({
-      where: { id: parseInt(id) },
-      data: { isRead: true },
+    await prisma.notificationRead.upsert({
+      where: { notificationId_userId: { notificationId: parseInt(id), userId: req.user.id } },
+      create: { notificationId: parseInt(id), userId: req.user.id },
+      update: {},
     });
 
     return res.json({ message: 'Đã đánh dấu đã đọc.' });

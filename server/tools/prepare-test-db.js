@@ -17,6 +17,18 @@ export function prepareTestDb() {
   fs.mkdirSync(TEST_TMP, { recursive: true });
 
   const prismaCli = path.join(serverDir, 'node_modules', 'prisma', 'build', 'index.js');
+
+  // Giữ Prisma Client khớp schema. Máy chủ dev đang chạy có thể khóa tệp engine trên Windows,
+  // khi đó giữ bản client hiện có và báo cảnh báo thay vì dừng cả bộ test.
+  const generated = spawnSync(process.execPath, [prismaCli, 'generate'], {
+    cwd: serverDir,
+    encoding: 'utf8',
+    env: { ...process.env, PRISMA_HIDE_UPDATE_MESSAGE: '1' },
+  });
+  if (generated.status !== 0) {
+    process.stderr.write('Cảnh báo: không chạy được prisma generate, dùng Prisma Client hiện có.\n');
+  }
+
   const result = spawnSync(process.execPath, [prismaCli, 'migrate', 'deploy'], {
     cwd: serverDir,
     encoding: 'utf8',
