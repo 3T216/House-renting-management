@@ -310,8 +310,16 @@ button, input, select, textarea {
   letter-spacing: 0.5px;
 }
 
+.stat-card > div:first-child {
+  min-width: 0;
+}
+
+.stat-icon {
+  flex-shrink: 0;
+}
+
 .stat-value {
-  font-size: 26px;
+  font-size: 24px;
   font-weight: 800;
   color: var(--text-main);
   margin-top: 4px;
@@ -1127,6 +1135,10 @@ button, input, select, textarea {
     gap: 0;
   }
 
+  .form-grid-2 > div:not(.form-group):not(:last-child) {
+    margin-bottom: 12px;
+  }
+
   .content-body {
     padding: 16px 12px;
   }
@@ -1241,5 +1253,33 @@ button, input, select, textarea {
   .hero-banner-side {
     width: 100%;
     text-align: left;
+  }
+}
+
+/* Khung trang đăng nhập / đăng ký */
+.auth-page {
+  min-height: 100vh;
+  background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.auth-card {
+  width: 100%;
+  background: #ffffff;
+  border-radius: 20px;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35);
+  padding: 36px 32px;
+}
+
+@media (max-width: 480px) {
+  .auth-page {
+    padding: 12px;
+  }
+
+  .auth-card {
+    padding: 28px 20px;
   }
 }

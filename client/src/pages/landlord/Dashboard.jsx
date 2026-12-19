@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { Link } from 'react-router-dom';
 import {
   Home,
@@ -26,6 +26,11 @@ import {
 } from 'chart.js';
 import { Bar, Doughnut } from 'react-chartjs-2';
 import api from '../../services/api';
+import useLoad from '../../hooks/useLoad';
+import Loading from '../../components/Loading';
+import ErrorState from '../../components/ErrorState';
+import EmptyState from '../../components/EmptyState';
+import { formatMoney } from '../../utils/format';
 
 ChartJS.register(
   CategoryScale,
@@ -40,31 +45,19 @@ ChartJS.register(
 );
 
 export default function Dashboard() {
-  const [stats, setStats] = useState(null);
-  const [revenueData, setRevenueData] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const { data, loading, error, reload } = useLoad(async () => {
+    const [dashRes, revRes] = await Promise.all([
+      api.get('/stats/dashboard'),
+      api.get('/stats/revenue'),
+    ]);
+    return { stats: dashRes.data, revenueData: revRes.data };
+  });
 
-  useEffect(() => {
-    const fetchDashboard = async () => {
-      try {
-        const [dashRes, revRes] = await Promise.all([
-          api.get('/stats/dashboard'),
-          api.get('/stats/revenue'),
-        ]);
-        setStats(dashRes.data);
-        setRevenueData(revRes.data);
-      } catch (err) {
-        console.error('Lỗi tải dữ liệu dashboard:', err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchDashboard();
-  }, []);
+  if (loading) return <Loading label="Đang nạp dữ liệu thống kê..." />;
+  if (error) return <ErrorState message={error} onRetry={reload} />;
 
-  if (loading) {
-    return <div style={{ padding: '40px', textAlign: 'center', color: '#64748b' }}>Đang nạp dữ liệu thống kê...</div>;
-  }
+  const stats = data.stats;
+  const revenueData = data.revenueData || [];
 
   // Cấu hình Biểu đồ Cột Doanh Thu
   const barChartData = {
@@ -127,10 +120,10 @@ export default function Dashboard() {
           <div>
             <span className="stat-label">Đã thu tháng {stats?.finance?.currentMonth}</span>
             <div className="stat-value" style={{ color: '#10b981' }}>
-              {Number(stats?.finance?.totalCollectedThisMonth).toLocaleString('vi-VN')} đ
+              {formatMoney(stats?.finance?.totalCollectedThisMonth)}
             </div>
             <p style={{ fontSize: '12px', color: '#64748b', marginTop: '6px' }}>
-              Mục tiêu: {Number(stats?.finance?.totalInvoicedThisMonth).toLocaleString('vi-VN')} đ
+              Mục tiêu: {formatMoney(stats?.finance?.totalInvoicedThisMonth)}
             </p>
           </div>
           <div className="stat-icon" style={{ background: '#d1fae5', color: '#059669' }}>
@@ -143,7 +136,7 @@ export default function Dashboard() {
           <div>
             <span className="stat-label">Tổng nợ tồn đọng</span>
             <div className="stat-value" style={{ color: '#ef4444' }}>
-              {Number(stats?.finance?.totalOutstandingDebt).toLocaleString('vi-VN')} đ
+              {formatMoney(stats?.finance?.totalOutstandingDebt)}
             </div>
             <p style={{ fontSize: '12px', color: '#64748b', marginTop: '6px' }}>
               Bao gồm chưa nộp & quá hạn
@@ -172,16 +165,19 @@ export default function Dashboard() {
       </div>
 
       {/* Hàng biểu đồ */}
-      <div className="grid-cols-3">
+      <div className="dashboard-charts">
         {/* Cột 1 & 2: Biểu đồ doanh thu (chiếm 2 phần) */}
-        <div className="card" style={{ gridColumn: 'span 2' }}>
+        <div className="card">
           <div className="card-header">
             <h2 className="card-title">
               <TrendingUp size={20} color="#4f46e5" /> Doanh Thu Hàng Tháng
             </h2>
             <span style={{ fontSize: '13px', color: '#64748b' }}>Đơn vị: VNĐ</span>
           </div>
-          <div style={{ height: '320px' }}>
+          {revenueData.length === 0 ? (
+            <EmptyState compact icon={TrendingUp} title="Chưa có dữ liệu doanh thu" />
+          ) : (
+          <div className="chart-box">
             <Bar
               data={barChartData}
               options={{
@@ -197,6 +193,7 @@ export default function Dashboard() {
               }}
             />
           </div>
+          )}
         </div>
 
         {/* Cột 3: Tỷ lệ phòng */}
@@ -206,7 +203,7 @@ export default function Dashboard() {
               <PieIcon size={20} color="#0ea5e9" /> Hiện Trạng Phòng Trọ
             </h2>
           </div>
-          <div style={{ height: '240px', position: 'relative' }}>
+          <div className="chart-box small">
             <Doughnut
               data={doughnutData}
               options={{

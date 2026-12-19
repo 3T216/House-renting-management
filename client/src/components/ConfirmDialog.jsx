@@ -2,7 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { AlertTriangle, HelpCircle } from 'lucide-react';
 import Modal from './Modal';
 
-// Hộp xác nhận thay cho window.confirm. Dùng qua hook:
+// Hộp xác nhận thay cho hộp hỏi của trình duyệt. Dùng qua hook:
 //
 //   const confirm = useConfirm();
 //   if (await confirm({ title: 'Xóa phòng', message: 'Xóa phòng P101?', danger: true })) { ... }
