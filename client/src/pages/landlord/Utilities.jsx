@@ -171,12 +171,13 @@ export default function Utilities() {
   const keepRef = useRef({});
 
   const { data, loading, error, reload } = useLoad(async () => {
+    const { month, year } = period;
     const [statusRes, historyRes, settingsRes] = await Promise.all([
-      api.get('/utilities/status', { params: { month: period.month, year: period.year } }),
+      api.get('/utilities/status', { params: { month, year } }),
       api.get('/utilities'),
       api.get('/settings'),
     ]);
-    return { rows: statusRes.data, history: historyRes.data, settings: settingsRes.data };
+    return { rows: statusRes.data, history: historyRes.data, settings: settingsRes.data, month, year };
   }, [period.month, period.year]);
 
   // Tải xong thì dựng lại bản nháp từ máy chủ; phòng vừa lưu lỗi thì giữ số đang nhập
@@ -213,6 +214,8 @@ export default function Utilities() {
   const { rows, history, settings } = data;
   const rates = { electricityRate: settings.electricityRate, waterRate: settings.waterRate };
   const periodText = `${period.month}/${period.year}`;
+  // Vừa đổi tháng mà số liệu tháng đó chưa về: bảng không được hiện số của tháng cũ
+  const stale = cmpPeriod(data, period) !== 0;
 
   const changeDraft = (roomId, patch) => setDrafts((d) => ({ ...d, [roomId]: { ...d[roomId], ...patch } }));
 
@@ -232,7 +235,7 @@ export default function Utilities() {
   const recorded = rows.filter((r) => r.hasReading).length;
 
   const saveAll = async () => {
-    if (saving || dirtyRows.length === 0) return;
+    if (saving || stale || dirtyRows.length === 0) return;
     if (invalidRows.length > 0) {
       toast.warning(`Còn ${invalidRows.length} phòng nhập chưa đúng. Hãy sửa các ô báo đỏ rồi lưu lại.`);
       return;
@@ -290,7 +293,7 @@ export default function Utilities() {
           <p className="page-sub">Nhập số mới trên đồng hồ của từng phòng, số cũ đã có sẵn.</p>
         </div>
         <div className="page-actions">
-          <button type="button" onClick={saveAll} disabled={saving || dirtyRows.length === 0} className="btn btn-primary">
+          <button type="button" onClick={saveAll} disabled={saving || stale || dirtyRows.length === 0} className="btn btn-primary">
             <Save size={18} /> {saving ? 'Đang lưu...' : dirtyRows.length > 0 ? `Lưu ${dirtyRows.length} phòng` : 'Chưa có số mới để lưu'}
           </button>
         </div>
@@ -334,7 +337,14 @@ export default function Utilities() {
         </div>
       )}
 
-      {rows.length === 0 ? (
+      {stale ? (
+        <div className="card" style={{ textAlign: 'center' }}>
+          <Loading label={`Đang tải số liệu tháng ${periodText}...`} />
+          <button type="button" className="btn btn-secondary btn-sm" onClick={reload}>
+            Thử lại
+          </button>
+        </div>
+      ) : rows.length === 0 ? (
         <div className="card">
           <EmptyState
             icon={Zap}
