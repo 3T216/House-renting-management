@@ -2,6 +2,8 @@
 
 Hệ thống quản lý phòng trọ, đồng hồ điện nước, tự động phát hành hóa đơn và tích hợp cổng thanh toán mã **VietQR** chuẩn Napas247.
 
+Tài liệu chi tiết (cơ sở dữ liệu, API, nghiệp vụ, triển khai) nằm trong thư mục [`docs/`](docs): xem mục [Tài liệu](#-tài-liệu) ở cuối trang.
+
 ---
 
 ## 🚀 Hướng Dẫn Cài Đặt Và Chạy
@@ -37,26 +39,43 @@ npm start       # một tiến trình, một cổng: http://localhost:5000
 
 Ở chế độ này máy chủ Express phục vụ luôn giao diện đã build, nên không cần chạy Vite. Mặc định API chỉ nhận yêu cầu cùng nguồn; muốn cho giao diện ở địa chỉ khác gọi API thì đặt `CORS_ORIGIN` trong `server/.env` (danh sách cách nhau bằng dấu phẩy, hoặc `*`).
 
-### 4. Chạy kiểm thử
+Khi chạy production, máy chủ tự áp các migration chưa áp lúc khởi động (`AUTO_MIGRATE`, mặc định bật ở production). Muốn có dữ liệu mẫu trên một máy mới tinh thì đặt `AUTO_SEED=true`: dữ liệu mẫu chỉ được nạp khi cơ sở dữ liệu còn trống.
+
+### 4. Chạy bằng Docker
+
+```bash
+docker build -t nha-tro .
+docker run -p 5000:5000 -v nha-tro-data:/var/data \
+  -e JWT_SECRET=<chuoi-ngau-nhien-dai> -e AUTO_SEED=true -e DEMO_MODE=true nha-tro
+```
+
+Cơ sở dữ liệu SQLite và ảnh biên lai nằm trong `/var/data`, nên phải gắn volume vào đó nếu muốn giữ dữ liệu. Repo có sẵn `render.yaml` để đưa lên [Render](https://render.com) bằng Blueprint. Hướng dẫn đầy đủ và các lưu ý: [`docs/trien-khai.md`](docs/trien-khai.md).
+
+### 5. Chạy kiểm thử
 
 ```bash
 npm test
 ```
 
-Bộ test của máy chủ dùng cơ sở dữ liệu SQLite tạm riêng, không đụng tới `server/prisma/dev.db`.
+Bộ test của máy chủ dùng cơ sở dữ liệu SQLite tạm riêng, không đụng tới `server/prisma/dev.db`. Mỗi lần đẩy mã lên `main` hoặc mở pull request, GitHub Actions chạy lại test máy chủ và build giao diện trên Node 20 và 22 (`.github/workflows/ci.yml`).
 
 ---
 
 ## 🔑 Tài Khoản Trải Nghiệm Mẫu (Demo Accounts)
 
-Trên giao diện Đăng nhập đã có sẵn nút **Đăng nhập nhanh 1-Click** hoặc bạn có thể dùng thông tin sau:
+Dữ liệu mẫu (nạp bởi `npm run setup` hoặc `npm run db:seed`) gồm 7 phòng (P101, P102, P201, P202, P203, P301, P302), trong đó 3 phòng đang có người thuê, 3 phòng trống và P203 đang bảo trì, kèm điện nước, hóa đơn và chi phí của 6 tháng gần nhất. Các tháng được tính theo **ngày chạy seed**, nên hóa đơn luôn "mới" dù bạn nạp vào lúc nào.
+
+Trên giao diện Đăng nhập đã có sẵn nút **Đăng nhập nhanh 1-Click** (hiện khi `DEMO_MODE=true`) hoặc bạn có thể dùng thông tin sau:
 
 | Vai trò | Email đăng nhập | Mật khẩu | Mô tả trải nghiệm |
 | :--- | :--- | :--- | :--- |
 | **Chủ trọ (Landlord)** | `admin@gmail.com` | `admin123` | Toàn quyền quản trị Dashboard, sơ đồ phòng, lập hợp đồng, nhập điện nước, phát hành hóa đơn & duyệt bill chuyển khoản. |
-| **Khách thuê (P101)** | `hoang.nam@gmail.com` | `123456` | Người thuê phòng P101: xem thông tin phòng, xem hóa đơn tiền nhà, quét mã VietQR và gửi phản ánh hỏng hóc. |
-| **Khách thuê (P201)** | `minh.anh@gmail.com` | `123456` | Người thuê phòng P201: hóa đơn đang ở trạng thái *Chờ chủ trọ duyệt bill*. |
-| **Khách thuê (P301)** | `tuan.kiet@gmail.com` | `123456` | Người thuê phòng P301: hóa đơn tháng 9 đang ở trạng thái *Quá hạn*. |
+| **Khách thuê (P101)** | `hoang.nam@gmail.com` | `123456` | Người thuê phòng P101: xem thông tin phòng, xem hóa đơn tiền nhà (hóa đơn tháng này chưa trả), quét mã VietQR và gửi phản ánh hỏng hóc. |
+| **Khách thuê (P201)** | `minh.anh@gmail.com` | `123456` | Người thuê phòng P201: hóa đơn tháng trước đang ở trạng thái *Chờ chủ trọ duyệt bill*; tháng này đã ghi điện nước, chưa lập hóa đơn. |
+| **Khách thuê (P301)** | `tuan.kiet@gmail.com` | `123456` | Người thuê phòng P301: có hóa đơn *Quá hạn* từ hai tháng trước và hóa đơn tháng trước (chưa trả). |
+| **Khách thuê (chưa có phòng)** | `thu.ha@gmail.com` | `123456` | Nguyễn Thu Hà, mới đăng ký, chưa thuê phòng nào: dùng để thử lập hợp đồng mới cho một phòng trống. |
+
+> **Lưu ý:** các tài khoản mẫu có mật khẩu công khai. Khi đưa lên mạng để dùng thật, tắt `AUTO_SEED` và `DEMO_MODE`, hoặc đổi mật khẩu ngay.
 
 > **Mẹo:** Khi đang ở bất kỳ trang nào, bạn có thể bấm nút **"Chuyển vai trò Demo"** trên thanh Topbar phía trên cùng để chuyển qua lại tức thì giữa Chủ trọ và Khách thuê mà không cần đăng xuất!
 
@@ -65,7 +84,7 @@ Trên giao diện Đăng nhập đã có sẵn nút **Đăng nhập nhanh 1-Clic
 ## 🛠️ Công Nghệ & Kiến Trúc Sử Dụng
 
 - **Frontend:**
-  - React 18 + Vite (SPA)
+  - React 18 + Vite (SPA), `react-router-dom`, `axios`
   - Vanilla CSS Modern Design System (Bảng màu Indigo/Slate, Glassmorphism, Micro-animations)
   - `lucide-react` Icons
   - `chart.js` + `react-chartjs-2` (Biểu đồ doanh thu & tỷ lệ lấp đầy phòng)
@@ -74,9 +93,16 @@ Trên giao diện Đăng nhập đã có sẵn nút **Đăng nhập nhanh 1-Clic
 
 - **Backend:**
   - Node.js + Express.js (RESTful API)
-  - **Prisma ORM** + **SQLite** (`server/prisma/dev.db` - Không cần cài đặt hệ quản trị CSDL cồng kềnh)
-  - Bảo mật bằng **JSON Web Token (JWT)** & **Bcrypt.js**
+  - **Prisma ORM** + **SQLite** (`server/prisma/dev.db` - Không cần cài đặt hệ quản trị CSDL cồng kềnh), cấu trúc bảng quản lý bằng **migration** (áp tự động lúc khởi động ở production)
+  - **Zod** kiểm tra dữ liệu đầu vào, thông báo lỗi tiếng Việt
+  - Bảo mật bằng **JSON Web Token (JWT)** & **Bcrypt.js**; ảnh biên lai (`multer`) lưu ngoài vùng tĩnh, chỉ đọc qua API có kiểm quyền
   - Phân quyền theo vai trò (RBAC): `LANDLORD` vs `TENANT`
+  - **pdfkit** (hóa đơn PDF, phông DejaVu đủ dấu tiếng Việt) và **write-excel-file** (báo cáo năm dạng Excel)
+
+- **Chất lượng & triển khai:**
+  - Test tự động bằng `node:test` (hơn 190 test, mỗi tệp một cơ sở dữ liệu SQLite tạm)
+  - **GitHub Actions**: chạy test và build trên Node 20 và 22
+  - **Docker** (Dockerfile nhiều tầng) và **Render** (`render.yaml`, ổ đĩa bền vững cho SQLite và ảnh biên lai)
 
 ---
 
@@ -97,3 +123,14 @@ npm run db:studio
 ```
 
 Nếu `npm run setup` báo cơ sở dữ liệu cũ không có lịch sử migration (tạo từ bản trước bằng `db push`), chạy `npm run db:reset` để tạo lại.
+
+---
+
+## 📚 Tài Liệu
+
+| Tài liệu | Nội dung |
+| :--- | :--- |
+| [`docs/nghiep-vu.md`](docs/nghiep-vu.md) | Ca sử dụng, vòng đời hợp đồng, phòng và hóa đơn (sơ đồ Mermaid), quy tắc điện nước, quyết toán khi trả phòng, những việc hệ thống chưa làm |
+| [`docs/co-so-du-lieu.md`](docs/co-so-du-lieu.md) | Sơ đồ quan hệ các bảng, giải thích từng bảng và ràng buộc, lịch sử migration |
+| [`docs/api.md`](docs/api.md) | Toàn bộ 58 API: đường dẫn, quyền, dữ liệu gửi lên, ví dụ phản hồi, mã lỗi |
+| [`docs/trien-khai.md`](docs/trien-khai.md) | Biến môi trường, Docker, đưa lên Render, kiểm tra tự động, sao lưu, những gì đã và chưa kiểm chứng |
