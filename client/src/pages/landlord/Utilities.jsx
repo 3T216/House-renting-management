@@ -1,10 +1,25 @@
 import React, { useState, useEffect } from 'react';
-import { Zap, Droplets, ArrowRight, History, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Zap, Droplets, History } from 'lucide-react';
 import api from '../../services/api';
+import useLoad from '../../hooks/useLoad';
+import { useToast } from '../../components/Toast';
+import Loading from '../../components/Loading';
+import ErrorState from '../../components/ErrorState';
+import EmptyState from '../../components/EmptyState';
+import { formatMoney, formatDate } from '../../utils/format';
+import { getErrorMessage } from '../../utils/error';
 
 export default function Utilities() {
-  const [rooms, setRooms] = useState([]);
-  const [readings, setReadings] = useState([]);
+  const toast = useToast();
+  const { data, loading, error, reload } = useLoad(async () => {
+    const [rRes, uRes] = await Promise.all([
+      api.get('/rooms'),
+      api.get('/utilities'),
+    ]);
+    return { rooms: rRes.data, readings: uRes.data };
+  });
+  const rooms = data?.rooms || [];
+  const readings = data?.readings || [];
   const [selectedRoomId, setSelectedRoomId] = useState('');
   const [month, setMonth] = useState(new Date().getMonth() + 1);
   const [year, setYear] = useState(new Date().getFullYear());
@@ -13,24 +28,6 @@ export default function Utilities() {
   const [waterOld, setWaterOld] = useState(0);
   const [waterNew, setWaterNew] = useState(0);
   const [submitting, setSubmitting] = useState(false);
-  const [message, setMessage] = useState(null);
-
-  const fetchData = async () => {
-    try {
-      const [rRes, uRes] = await Promise.all([
-        api.get('/rooms'),
-        api.get('/utilities'),
-      ]);
-      setRooms(rRes.data);
-      setReadings(uRes.data);
-      if (rRes.data.length > 0 && !selectedRoomId) {
-        setSelectedRoomId(rRes.data[0].id);
-        fetchLatestReading(rRes.data[0].id);
-      }
-    } catch (err) {
-      console.error(err);
-    }
-  };
 
   const fetchLatestReading = async (roomId) => {
     try {
@@ -47,13 +44,18 @@ export default function Utilities() {
         setWaterNew(0);
       }
     } catch (err) {
-      console.error(err);
+      toast.error(getErrorMessage(err, 'Không lấy được chỉ số kỳ trước của phòng này.'));
     }
   };
 
+  // Tải xong lần đầu thì chọn sẵn phòng đầu tiên
   useEffect(() => {
-    fetchData();
-  }, []);
+    if (data?.rooms?.length > 0 && !selectedRoomId) {
+      setSelectedRoomId(data.rooms[0].id);
+      fetchLatestReading(data.rooms[0].id);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data]);
 
   const handleRoomChange = (e) => {
     const rId = e.target.value;
@@ -64,7 +66,6 @@ export default function Utilities() {
   const handleRecord = async (e) => {
     e.preventDefault();
     setSubmitting(true);
-    setMessage(null);
 
     try {
       const res = await api.post('/utilities/record', {
@@ -77,14 +78,17 @@ export default function Utilities() {
         waterNew,
       });
 
-      setMessage({ type: 'success', text: res.data.message });
-      fetchData();
+      toast.success(res.data.message || 'Đã lưu chỉ số điện nước.');
+      reload();
     } catch (err) {
-      setMessage({ type: 'error', text: err.response?.data?.message || 'Lỗi khi lưu chỉ số.' });
+      toast.error(getErrorMessage(err, 'Lỗi khi lưu chỉ số.'));
     } finally {
       setSubmitting(false);
     }
   };
+
+  if (loading) return <Loading label="Đang tải dữ liệu điện nước..." />;
+  if (error) return <ErrorState message={error} onRetry={reload} />;
 
   const deltaElec = Math.max(0, electricityNew - electricityOld);
   const deltaWater = Math.max(0, waterNew - waterOld);
@@ -105,25 +109,6 @@ export default function Utilities() {
         <h3 className="card-title" style={{ marginBottom: '20px' }}>
           <Zap size={20} color="#f59e0b" /> Nhập Số Điện Nước Cuối Tháng
         </h3>
-
-        {message && (
-          <div
-            style={{
-              padding: '12px 16px',
-              borderRadius: '8px',
-              fontSize: '13px',
-              marginBottom: '20px',
-              background: message.type === 'success' ? '#d1fae5' : '#fee2e2',
-              color: message.type === 'success' ? '#065f46' : '#991b1b',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-            }}
-          >
-            {message.type === 'success' ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
-            {message.text}
-          </div>
-        )}
 
         <form onSubmit={handleRecord}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
@@ -168,13 +153,13 @@ export default function Utilities() {
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px', margin: '16px 0' }}>
+          <div className="split-2" style={{ margin: '16px 0' }}>
             {/* Khối Điện */}
             <div style={{ background: '#fffbeb', border: '1px solid #fef3c7', padding: '16px', borderRadius: '12px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#b45309', fontWeight: 700, marginBottom: '12px' }}>
                 <Zap size={18} /> Chỉ Số Đồng Hồ Điện (kWh)
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+              <div className="form-grid-2">
                 <div>
                   <label className="form-label" style={{ fontSize: '12px' }}>Số cũ (đầu kỳ)</label>
                   <input
@@ -198,9 +183,9 @@ export default function Utilities() {
                   />
                 </div>
               </div>
-              <div style={{ marginTop: '12px', fontSize: '13px', color: '#92400e', display: 'flex', justifyContent: 'space-between' }}>
+              <div style={{ marginTop: '12px', fontSize: '13px', color: '#92400e', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '4px 12px' }}>
                 <span>Tiêu thụ: <strong>{deltaElec} kWh</strong></span>
-                <span>Tạm tính (3.500đ/kWh): <strong>{estElecCost.toLocaleString('vi-VN')} đ</strong></span>
+                <span>Tạm tính (3.500đ/kWh): <strong>{formatMoney(estElecCost)}</strong></span>
               </div>
             </div>
 
@@ -209,7 +194,7 @@ export default function Utilities() {
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#0369a1', fontWeight: 700, marginBottom: '12px' }}>
                 <Droplets size={18} /> Chỉ Số Đồng Hồ Nước (m³)
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+              <div className="form-grid-2">
                 <div>
                   <label className="form-label" style={{ fontSize: '12px' }}>Số cũ (đầu kỳ)</label>
                   <input
@@ -233,9 +218,9 @@ export default function Utilities() {
                   />
                 </div>
               </div>
-              <div style={{ marginTop: '12px', fontSize: '13px', color: '#075985', display: 'flex', justifyContent: 'space-between' }}>
+              <div style={{ marginTop: '12px', fontSize: '13px', color: '#075985', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '4px 12px' }}>
                 <span>Tiêu thụ: <strong>{deltaWater} m³</strong></span>
-                <span>Tạm tính (25.000đ/m³): <strong>{estWaterCost.toLocaleString('vi-VN')} đ</strong></span>
+                <span>Tạm tính (25.000đ/m³): <strong>{formatMoney(estWaterCost)}</strong></span>
               </div>
             </div>
           </div>
@@ -270,8 +255,8 @@ export default function Utilities() {
             <tbody>
               {readings.length === 0 ? (
                 <tr>
-                  <td colSpan="7" style={{ textAlign: 'center', padding: '32px', color: '#94a3b8' }}>
-                    Chưa có lịch sử ghi số.
+                  <td colSpan="7">
+                    <EmptyState compact icon={History} title="Chưa có lịch sử ghi số" />
                   </td>
                 </tr>
               ) : (
@@ -283,9 +268,7 @@ export default function Utilities() {
                     <td><strong style={{ color: '#d97706' }}>{r.electricityNew - r.electricityOld} kWh</strong></td>
                     <td>{r.waterOld} → <strong>{r.waterNew}</strong></td>
                     <td><strong style={{ color: '#0284c7' }}>{r.waterNew - r.waterOld} m³</strong></td>
-                    <td style={{ fontSize: '12px', color: '#64748b' }}>
-                      {new Date(r.recordedAt).toLocaleDateString('vi-VN')}
-                    </td>
+                    <td style={{ fontSize: '12px', color: '#64748b' }}>{formatDate(r.recordedAt)}</td>
                   </tr>
                 ))
               )}

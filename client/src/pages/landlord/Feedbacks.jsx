@@ -1,26 +1,27 @@
-import React, { useState, useEffect } from 'react';
-import { MessageSquareWarning, CheckCircle2, Clock, Send, MessageCircle, X } from 'lucide-react';
+import React, { useState } from 'react';
+import { MessageSquareWarning, MessageCircle } from 'lucide-react';
 import api from '../../services/api';
+import useLoad from '../../hooks/useLoad';
+import { useToast } from '../../components/Toast';
+import Modal from '../../components/Modal';
+import StatusBadge from '../../components/StatusBadge';
+import Loading from '../../components/Loading';
+import ErrorState from '../../components/ErrorState';
+import EmptyState from '../../components/EmptyState';
+import { formatDate } from '../../utils/format';
+import { getErrorMessage } from '../../utils/error';
 
 export default function Feedbacks() {
-  const [feedbacks, setFeedbacks] = useState([]);
+  const toast = useToast();
+  const { data, loading, error, reload } = useLoad(async () => {
+    const res = await api.get('/feedbacks');
+    return res.data;
+  });
+  const feedbacks = data || [];
   const [selectedFeedback, setSelectedFeedback] = useState(null);
   const [replyText, setReplyText] = useState('');
   const [newStatus, setNewStatus] = useState('IN_PROGRESS');
   const [submitting, setSubmitting] = useState(false);
-
-  const fetchFeedbacks = async () => {
-    try {
-      const res = await api.get('/feedbacks');
-      setFeedbacks(res.data);
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
-  useEffect(() => {
-    fetchFeedbacks();
-  }, []);
 
   const openReplyModal = (fb) => {
     setSelectedFeedback(fb);
@@ -37,9 +38,10 @@ export default function Feedbacks() {
         status: newStatus,
       });
       setSelectedFeedback(null);
-      fetchFeedbacks();
+      toast.success('Đã gửi phản hồi cho người thuê.');
+      reload();
     } catch (err) {
-      alert(err.response?.data?.message || 'Lỗi khi gửi phản hồi.');
+      toast.error(getErrorMessage(err, 'Lỗi khi gửi phản hồi.'));
     } finally {
       setSubmitting(false);
     }
@@ -53,6 +55,9 @@ export default function Feedbacks() {
     OTHER: { label: 'Khác', color: '#4b5563', bg: '#f3f4f6' },
   };
 
+  if (loading) return <Loading label="Đang tải phản ánh..." />;
+  if (error) return <ErrorState message={error} onRetry={reload} />;
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
       <div>
@@ -62,21 +67,18 @@ export default function Feedbacks() {
         </p>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', gap: '20px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(360px, 100%), 1fr))', gap: '20px' }}>
         {feedbacks.length === 0 ? (
-          <div className="card" style={{ gridColumn: '1 / -1', textAlign: 'center', padding: '40px', color: '#94a3b8' }}>
-            Không có phản ánh nào từ người thuê.
+          <div className="card" style={{ gridColumn: '1 / -1' }}>
+            <EmptyState
+              icon={MessageSquareWarning}
+              title="Chưa có phản ánh nào"
+              message="Phản ánh từ người thuê sẽ hiện ở đây."
+            />
           </div>
         ) : (
           feedbacks.map((fb) => {
             const cat = categoryLabels[fb.category] || categoryLabels.OTHER;
-
-            let statusBadge = <span className="badge badge-unpaid">Chờ tiếp nhận</span>;
-            if (fb.status === 'IN_PROGRESS') {
-              statusBadge = <span className="badge badge-pending">Đang xử lý</span>;
-            } else if (fb.status === 'RESOLVED') {
-              statusBadge = <span className="badge badge-paid">Đã giải quyết</span>;
-            }
 
             return (
               <div key={fb.id} className="card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
@@ -95,7 +97,7 @@ export default function Feedbacks() {
                     >
                       {cat.label}
                     </span>
-                    {statusBadge}
+                    <StatusBadge type="feedback" status={fb.status} />
                   </div>
 
                   <h3 style={{ fontSize: '16px', fontWeight: 700, color: '#0f172a', marginBottom: '6px' }}>
@@ -106,9 +108,9 @@ export default function Feedbacks() {
                     {fb.content}
                   </p>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: '#64748b', marginBottom: '12px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', fontSize: '12px', color: '#64748b', marginBottom: '12px' }}>
                     <strong>{fb.user?.fullName}</strong> • Phòng <strong>{fb.room?.roomCode}</strong>
-                    <span>• {new Date(fb.createdAt).toLocaleDateString('vi-VN')}</span>
+                    <span>• {formatDate(fb.createdAt)}</span>
                   </div>
 
                   {(!fb.replies || fb.replies.length === 0) && fb.landlordReply && (
@@ -160,16 +162,14 @@ export default function Feedbacks() {
       </div>
 
       {/* Modal Trả Lời Phản Ánh */}
-      {selectedFeedback && (
-        <div className="modal-overlay" onClick={() => setSelectedFeedback(null)}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-              <h2 style={{ fontSize: '18px', fontWeight: 800 }}>Xử Lý Phản Ánh Sự Cố</h2>
-              <button onClick={() => setSelectedFeedback(null)} style={{ background: 'transparent', border: 'none', cursor: 'pointer' }}>
-                <X size={18} />
-              </button>
-            </div>
-
+      <Modal
+        open={Boolean(selectedFeedback)}
+        onClose={() => setSelectedFeedback(null)}
+        dismissible={!submitting}
+        title="Xử Lý Phản Ánh Sự Cố"
+      >
+        {selectedFeedback && (
+          <>
             <div style={{ background: '#f8fafc', padding: '12px', borderRadius: '8px', marginBottom: '16px', fontSize: '13px' }}>
               <div><strong>Phòng:</strong> {selectedFeedback.room?.roomCode} ({selectedFeedback.user?.fullName})</div>
               <div><strong>Vấn đề:</strong> {selectedFeedback.title}</div>
@@ -202,8 +202,8 @@ export default function Feedbacks() {
                 />
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-                <button type="button" onClick={() => setSelectedFeedback(null)} className="btn btn-secondary">
+              <div className="modal-footer">
+                <button type="button" onClick={() => setSelectedFeedback(null)} className="btn btn-secondary" disabled={submitting}>
                   Hủy
                 </button>
                 <button type="submit" disabled={submitting} className="btn btn-primary">
@@ -211,9 +211,9 @@ export default function Feedbacks() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </Modal>
     </div>
   );
 }

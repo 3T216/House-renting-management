@@ -2,7 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { createPortal } from 'react-dom';
 import { CheckCircle2, AlertCircle, Info, AlertTriangle, X } from 'lucide-react';
 
-// Thông báo nổi ở góc màn hình thay cho alert(). Dùng qua hook:
+// Thông báo nổi ở góc màn hình, thay cho hộp thoại báo của trình duyệt. Dùng qua hook:
 //
 //   const toast = useToast();
 //   toast.success('Đã lưu phòng.');
