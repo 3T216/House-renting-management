@@ -102,7 +102,7 @@ Trên giao diện Đăng nhập đã có sẵn nút **Đăng nhập nhanh 1-Clic
 - **Chất lượng & triển khai:**
   - Test tự động bằng `node:test` (hơn 190 test, mỗi tệp một cơ sở dữ liệu SQLite tạm)
   - **GitHub Actions**: chạy test và build trên Node 20 và 22
-  - **Docker** (Dockerfile nhiều tầng) và **Render** (`render.yaml`, ổ đĩa bền vững cho SQLite và ảnh biên lai)
+  - **Docker** (Dockerfile nhiều tầng) và **Render** (`render.yaml`, gói miễn phí cho bản demo, dữ liệu mẫu tự nạp lại)
 
 ---
 
