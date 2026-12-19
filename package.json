@@ -11,6 +11,7 @@
     "build": "npm --prefix client run build",
     "start": "node scripts/start.js",
     "install:all": "npm install && npm --prefix server install && npm --prefix client install",
+    "create-landlord": "npm --prefix server run create-landlord --",
     "db:migrate": "npm --prefix server run db:migrate",
     "db:seed": "npm --prefix server run db:seed",
     "db:reset": "node scripts/db-reset.js",
