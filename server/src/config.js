@@ -27,6 +27,20 @@ export function assertConfig() {
   jwtSecret();
 }
 
+// Biến bật tắt dạng true/false; để trống hoặc giá trị lạ thì dùng mặc định.
+function flag(name, fallback) {
+  const raw = String(process.env[name] || '').trim().toLowerCase();
+  if (raw === 'true') return true;
+  if (raw === 'false') return false;
+  return fallback;
+}
+
+// Tự áp migration chưa áp lúc khởi động: mặc định bật ở production (máy mới tinh chỉ cần đặt biến môi trường),
+// tắt ở dev vì máy chủ dev tự khởi động lại mỗi lần sửa mã.
+export const autoMigrate = () => flag('AUTO_MIGRATE', isProduction());
+// Tự nạp dữ liệu mẫu khi cơ sở dữ liệu còn trống: chỉ khi được bật, dùng cho bản demo trên mạng.
+export const autoSeed = () => flag('AUTO_SEED', false);
+
 export const demoMode = () => String(process.env.DEMO_MODE || '').toLowerCase() === 'true';
 
 // Thư mục lưu ảnh biên lai: nằm ngoài vùng phục vụ tĩnh, chỉ đọc qua API có kiểm quyền.
