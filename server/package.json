@@ -18,9 +18,14 @@
     "@prisma/client": "^6.4.1",
     "bcryptjs": "^3.0.2",
     "cors": "^2.8.5",
+    "dejavu-fonts-ttf": "^2.37.3",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
-    "jsonwebtoken": "^9.0.2"
+    "jsonwebtoken": "^9.0.2",
+    "multer": "^2.5.0",
+    "pdfkit": "^0.21.0",
+    "write-excel-file": "^4.1.20",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "prisma": "^6.4.1"
