@@ -4,6 +4,14 @@ Hệ thống quản lý phòng trọ, đồng hồ điện nước, tự động
 
 Tài liệu chi tiết (cơ sở dữ liệu, API, nghiệp vụ, triển khai) nằm trong thư mục [`docs/`](docs): xem mục [Tài liệu](#-tài-liệu) ở cuối trang.
 
+## 🖼️ Màn Hình Chính
+
+| Tổng quan | Ghi điện nước cả khu |
+| :---: | :---: |
+| ![Tổng quan](docs/anh/tong-quan.png) | ![Ghi điện nước](docs/anh/dien-nuoc.png) |
+| **Sơ đồ phòng** | **Hóa đơn** |
+| ![Sơ đồ phòng](docs/anh/so-do-phong.png) | ![Hóa đơn](docs/anh/hoa-don.png) |
+
 ---
 
 ## 🚀 Hướng Dẫn Cài Đặt Và Chạy
@@ -77,7 +85,7 @@ Trên giao diện Đăng nhập đã có sẵn nút **Đăng nhập nhanh 1-Clic
 
 > **Lưu ý:** các tài khoản mẫu có mật khẩu công khai. Khi đưa lên mạng để dùng thật, tắt `AUTO_SEED` và `DEMO_MODE`, hoặc đổi mật khẩu ngay.
 
-> **Mẹo:** Khi đang ở bất kỳ trang nào, bạn có thể bấm nút **"Chuyển vai trò Demo"** trên thanh Topbar phía trên cùng để chuyển qua lại tức thì giữa Chủ trọ và Khách thuê mà không cần đăng xuất!
+> **Mẹo:** Khi đang ở bất kỳ trang nào, bạn có thể bấm nút **"Chuyển sang Khách thuê (P101)"** hoặc **"Chuyển sang Chủ trọ (Admin)"** trên thanh phía trên cùng (hiện khi `DEMO_MODE=true`) để chuyển qua lại tức thì giữa Chủ trọ và Khách thuê mà không cần đăng xuất!
 
 ---
 
@@ -130,6 +138,7 @@ Nếu `npm run setup` báo cơ sở dữ liệu cũ không có lịch sử migra
 
 | Tài liệu | Nội dung |
 | :--- | :--- |
+| [`docs/kich-ban-demo.md`](docs/kich-ban-demo.md) | Kịch bản thuyết trình từng bước và các câu hỏi thường gặp |
 | [`docs/nghiep-vu.md`](docs/nghiep-vu.md) | Ca sử dụng, vòng đời hợp đồng, phòng và hóa đơn (sơ đồ Mermaid), quy tắc điện nước, quyết toán khi trả phòng, những việc hệ thống chưa làm |
 | [`docs/co-so-du-lieu.md`](docs/co-so-du-lieu.md) | Sơ đồ quan hệ các bảng, giải thích từng bảng và ràng buộc, lịch sử migration |
 | [`docs/api.md`](docs/api.md) | Toàn bộ 58 API: đường dẫn, quyền, dữ liệu gửi lên, ví dụ phản hồi, mã lỗi |
