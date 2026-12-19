@@ -18,11 +18,12 @@ export function formatNumber(value) {
   return Number.isNaN(n) ? '—' : n.toLocaleString('vi-VN');
 }
 
-// 1234567 -> "1.234.567 đ"
+// 1234567 -> "1.234.567 đ". Dấu cách trước "đ" là dấu cách không ngắt dòng,
+// để chữ "đ" không bị rớt xuống dòng riêng trong ô hẹp.
 export function formatMoney(value) {
   if (isEmpty(value)) return '—';
   const n = Number(value);
-  return Number.isNaN(n) ? '—' : `${n.toLocaleString('vi-VN')} đ`;
+  return Number.isNaN(n) ? '—' : `${n.toLocaleString('vi-VN')}\u00A0đ`;
 }
 
 // "2026-12-05T00:00:00.000Z" -> "05/12/2026"
