@@ -1,77 +1,58 @@
-import React, { useState, useEffect } from 'react';
-import { Plus, Edit2, Trash2, User, Users, CheckCircle, AlertCircle, Wrench, X, Home, Maximize2, Calendar, Phone } from 'lucide-react';
+import React, { useState } from 'react';
+import { Plus, Edit2, Trash2, User, Home, Calendar, Phone } from 'lucide-react';
 import api from '../../services/api';
+import useLoad from '../../hooks/useLoad';
+import { useToast } from '../../components/Toast';
+import { useConfirm } from '../../components/ConfirmDialog';
+import Modal from '../../components/Modal';
+import StatusBadge, { STATUS_LABELS } from '../../components/StatusBadge';
+import Loading from '../../components/Loading';
+import ErrorState from '../../components/ErrorState';
+import EmptyState from '../../components/EmptyState';
+import { formatMoney, formatDate } from '../../utils/format';
+import { getErrorMessage } from '../../utils/error';
 
+const ROOM_LABELS = STATUS_LABELS.room;
+
+// Màu ô phòng trên sơ đồ theo trạng thái
 const STATUS_CONFIG = {
-  VACANT: {
-    label: 'Còn trống',
-    badgeClass: 'badge-vacant',
-    bg: '#ecfdf5',
-    border: '#10b981',
-    text: '#065f46',
-    dot: '#10b981',
-  },
-  RENTED: {
-    label: 'Đang thuê',
-    badgeClass: 'badge-rented',
-    bg: '#fef2f2',
-    border: '#ef4444',
-    text: '#991b1b',
-    dot: '#ef4444',
-  },
-  MAINTENANCE: {
-    label: 'Bảo trì',
-    badgeClass: 'badge-maintenance',
-    bg: '#fffbeb',
-    border: '#f59e0b',
-    text: '#92400e',
-    dot: '#f59e0b',
-  },
+  VACANT: { bg: '#ecfdf5', border: '#10b981', text: '#065f46', dot: '#10b981' },
+  RENTED: { bg: '#fef2f2', border: '#ef4444', text: '#991b1b', dot: '#ef4444' },
+  MAINTENANCE: { bg: '#fffbeb', border: '#f59e0b', text: '#92400e', dot: '#f59e0b' },
+  INACTIVE: { bg: '#f1f5f9', border: '#94a3b8', text: '#475569', dot: '#94a3b8' },
+};
+
+const EMPTY_FORM = {
+  roomCode: '',
+  floor: 1,
+  area: 25,
+  basePrice: 3500000,
+  status: 'VACANT',
+  maxOccupants: 2,
+  description: '',
+  amenities: 'Điều hòa, Nóng lạnh, Wifi',
 };
 
 export default function Rooms() {
-  const [rooms, setRooms] = useState([]);
+  const toast = useToast();
+  const confirm = useConfirm();
+  const { data, loading, error, reload } = useLoad(async () => {
+    const res = await api.get('/rooms');
+    return res.data;
+  });
+  const rooms = data || [];
+
   const [filterStatus, setFilterStatus] = useState('ALL');
   const [filterFloor, setFilterFloor] = useState('ALL');
   const [selectedRoom, setSelectedRoom] = useState(null);
   const [showModal, setShowModal] = useState(false);
   const [editingRoom, setEditingRoom] = useState(null);
-  const [formData, setFormData] = useState({
-    roomCode: '',
-    floor: 1,
-    area: 25,
-    basePrice: 3500000,
-    status: 'VACANT',
-    maxOccupants: 2,
-    description: '',
-    amenities: 'Điều hòa, Nóng lạnh, Wifi',
-  });
-
-  const fetchRooms = async () => {
-    try {
-      const res = await api.get('/rooms');
-      setRooms(res.data);
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
-  useEffect(() => {
-    fetchRooms();
-  }, []);
+  const [saving, setSaving] = useState(false);
+  const [formData, setFormData] = useState(EMPTY_FORM);
 
   const openAddModal = () => {
     setEditingRoom(null);
-    setFormData({
-      roomCode: '',
-      floor: 1,
-      area: 25,
-      basePrice: 3500000,
-      status: 'VACANT',
-      maxOccupants: 2,
-      description: '',
-      amenities: 'Điều hòa, Nóng lạnh, Wifi',
-    });
+    setFormData(EMPTY_FORM);
     setShowModal(true);
   };
 
@@ -92,31 +73,45 @@ export default function Rooms() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setSaving(true);
     try {
       if (editingRoom) {
         await api.put(`/rooms/${editingRoom.id}`, formData);
+        toast.success(`Đã lưu phòng ${formData.roomCode}.`);
       } else {
         await api.post('/rooms', formData);
+        toast.success(`Đã tạo phòng ${formData.roomCode}.`);
       }
       setShowModal(false);
       setSelectedRoom(null);
-      fetchRooms();
+      reload();
     } catch (err) {
-      alert(err.response?.data?.message || 'Có lỗi xảy ra.');
+      toast.error(getErrorMessage(err));
+    } finally {
+      setSaving(false);
     }
   };
 
   const handleDelete = async (id, code) => {
-    if (window.confirm(`Bạn có chắc chắn muốn xóa phòng ${code}?`)) {
-      try {
-        await api.delete(`/rooms/${id}`);
-        setSelectedRoom(null);
-        fetchRooms();
-      } catch (err) {
-        alert(err.response?.data?.message || 'Không thể xóa phòng này.');
-      }
+    const ok = await confirm({
+      title: 'Xóa phòng',
+      message: `Bạn có chắc chắn muốn xóa phòng ${code}?`,
+      confirmText: 'Xóa phòng',
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      await api.delete(`/rooms/${id}`);
+      toast.success(`Đã xóa phòng ${code}.`);
+      setSelectedRoom(null);
+      reload();
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Không thể xóa phòng này.'));
     }
   };
+
+  if (loading) return <Loading label="Đang tải danh sách phòng..." />;
+  if (error) return <ErrorState message={error} onRetry={reload} />;
 
   const filteredRooms = rooms.filter((r) => {
     const matchStatus = filterStatus === 'ALL' || r.status === filterStatus;
@@ -127,6 +122,9 @@ export default function Rooms() {
   const floors = [...new Set(rooms.map((r) => r.floor))].sort((a, b) => a - b);
   const visibleFloors = [...new Set(filteredRooms.map((r) => r.floor))].sort((a, b) => a - b);
 
+  const activeContract = selectedRoom?.contracts?.[0];
+  const tenant = activeContract?.tenant;
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
       {/* Thanh công cụ & Bộ lọc */}
@@ -136,9 +134,9 @@ export default function Rooms() {
           <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
             {[
               { id: 'ALL', label: `Tất cả (${rooms.length})` },
-              { id: 'VACANT', label: `Còn trống (${rooms.filter((r) => r.status === 'VACANT').length})` },
-              { id: 'RENTED', label: `Đang thuê (${rooms.filter((r) => r.status === 'RENTED').length})` },
-              { id: 'MAINTENANCE', label: `Bảo trì (${rooms.filter((r) => r.status === 'MAINTENANCE').length})` },
+              { id: 'VACANT', label: `${ROOM_LABELS.VACANT} (${rooms.filter((r) => r.status === 'VACANT').length})` },
+              { id: 'RENTED', label: `${ROOM_LABELS.RENTED} (${rooms.filter((r) => r.status === 'RENTED').length})` },
+              { id: 'MAINTENANCE', label: `${ROOM_LABELS.MAINTENANCE} (${rooms.filter((r) => r.status === 'MAINTENANCE').length})` },
             ].map((tab) => (
               <button
                 key={tab.id}
@@ -156,6 +154,7 @@ export default function Rooms() {
             onChange={(e) => setFilterFloor(e.target.value)}
             className="form-select"
             style={{ width: 'auto', padding: '6px 12px', fontSize: '13px' }}
+            aria-label="Lọc theo tầng"
           >
             <option value="ALL">Tất cả các tầng</option>
             {floors.map((f) => (
@@ -197,16 +196,22 @@ export default function Rooms() {
                     display: 'inline-block',
                   }}
                 />
-                {cfg.label}
+                {ROOM_LABELS[key]}
               </div>
             ))}
           </div>
         </div>
 
         {visibleFloors.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '40px', color: '#94a3b8', fontSize: '14px' }}>
-            Không có phòng nào phù hợp với bộ lọc hiện tại.
-          </div>
+          <EmptyState
+            icon={Home}
+            title={rooms.length === 0 ? 'Chưa có phòng nào' : 'Không có phòng phù hợp'}
+            message={
+              rooms.length === 0
+                ? 'Bấm "Thêm Phòng Mới" để tạo phòng đầu tiên.'
+                : 'Không có phòng nào phù hợp với bộ lọc hiện tại.'
+            }
+          />
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
             {visibleFloors.map((floorNum) => {
@@ -247,6 +252,7 @@ export default function Rooms() {
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', flex: 1 }}>
                     {floorRooms.map((room) => {
                       const cfg = STATUS_CONFIG[room.status] || STATUS_CONFIG.VACANT;
+                      const label = ROOM_LABELS[room.status] || room.status;
                       const isSelected = selectedRoom?.id === room.id;
 
                       return (
@@ -254,7 +260,7 @@ export default function Rooms() {
                           key={room.id}
                           type="button"
                           onClick={() => setSelectedRoom(room)}
-                          title={`Phòng ${room.roomCode} - ${cfg.label} (Bấm để xem chi tiết)`}
+                          title={`Phòng ${room.roomCode} - ${label} (Bấm để xem chi tiết)`}
                           style={{
                             minWidth: '104px',
                             padding: '12px 14px',
@@ -290,7 +296,7 @@ export default function Rooms() {
                             </span>
                           </div>
                           <span style={{ fontSize: '11px', fontWeight: 600, color: cfg.text, opacity: 0.9 }}>
-                            {cfg.label}
+                            {label}
                           </span>
                         </button>
                       );
@@ -304,241 +310,224 @@ export default function Rooms() {
       </div>
 
       {/* Modal Chi Tiết Phòng khi bấm vào ô phòng */}
-      {selectedRoom && (
-        <div className="modal-overlay" onClick={() => setSelectedRoom(null)}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '520px' }}>
-            {(() => {
-              const cfg = STATUS_CONFIG[selectedRoom.status] || STATUS_CONFIG.VACANT;
-              const activeContract = selectedRoom.contracts?.[0];
-              const tenant = activeContract?.tenant;
-
-              return (
-                <>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '18px' }}>
-                    <div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                        <h2 style={{ fontSize: '22px', fontWeight: 800, color: '#0f172a' }}>
-                          Phòng {selectedRoom.roomCode}
-                        </h2>
-                        <span className={`badge ${cfg.badgeClass}`}>{cfg.label}</span>
-                      </div>
-                      <p style={{ fontSize: '13px', color: '#64748b', marginTop: '4px' }}>
-                        Tầng {selectedRoom.floor} • {selectedRoom.area} m² • Tối đa {selectedRoom.maxOccupants || 2} người
-                      </p>
-                    </div>
-                    <button
-                      onClick={() => setSelectedRoom(null)}
-                      style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: '#64748b' }}
-                    >
-                      <X size={20} />
-                    </button>
-                  </div>
-
-                  {/* Giá thuê */}
-                  <div style={{ padding: '14px 16px', background: '#f8fafc', borderRadius: '10px', border: '1px solid #e2e8f0', marginBottom: '16px' }}>
-                    <div style={{ fontSize: '12px', color: '#64748b' }}>Giá thuê niêm yết</div>
-                    <div style={{ fontSize: '22px', fontWeight: 800, color: '#4f46e5', marginTop: '2px' }}>
-                      {Number(selectedRoom.basePrice).toLocaleString('vi-VN')} đ
-                      <span style={{ fontSize: '13px', fontWeight: 500, color: '#64748b' }}>/tháng</span>
-                    </div>
-                  </div>
-
-                  {/* Thông tin khách thuê hiện tại */}
-                  <div style={{ marginBottom: '16px' }}>
-                    <div style={{ fontSize: '12px', fontWeight: 700, color: '#475569', textTransform: 'uppercase', marginBottom: '8px' }}>
-                      Người thuê hiện tại
-                    </div>
-                    {tenant ? (
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 14px', background: '#eef2ff', borderRadius: '10px', border: '1px solid #c7d2fe' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                          <User size={18} color="#4f46e5" />
-                          <div>
-                            <strong style={{ fontSize: '14px', color: '#1e1b4b' }}>{tenant.fullName}</strong>
-                            <div style={{ fontSize: '12px', color: '#4338ca', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '2px' }}>
-                              <Phone size={12} /> {tenant.phone || 'Chưa có SĐT'}
-                            </div>
-                          </div>
-                        </div>
-                        {activeContract?.endDate && (
-                          <div style={{ textAlign: 'right', fontSize: '11px', color: '#4338ca' }}>
-                            <Calendar size={12} style={{ verticalAlign: 'middle', marginRight: '4px' }} />
-                            Hết hạn: {new Date(activeContract.endDate).toLocaleDateString('vi-VN')}
-                          </div>
-                        )}
-                      </div>
-                    ) : (
-                      <div style={{ padding: '12px 14px', background: '#f8fafc', borderRadius: '10px', fontSize: '13px', color: '#94a3b8', fontStyle: 'italic' }}>
-                        {selectedRoom.status === 'MAINTENANCE' ? 'Phòng đang tiến hành bảo trì, chưa thể cho thuê.' : 'Hiện chưa có người thuê.'}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Tiện nghi & Mô tả */}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '20px', fontSize: '13px', color: '#334155' }}>
-                    <div>
-                      <strong>Tiện nghi:</strong> {selectedRoom.amenities || 'Chưa cập nhật'}
-                    </div>
-                    {selectedRoom.description && (
-                      <div>
-                        <strong>Mô tả:</strong> {selectedRoom.description}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Nút hành động */}
-                  <div style={{ display: 'flex', gap: '10px', borderTop: '1px solid #f1f5f9', paddingTop: '14px' }}>
-                    <button
-                      onClick={() => {
-                        const target = selectedRoom;
-                        setSelectedRoom(null);
-                        openEditModal(target);
-                      }}
-                      className="btn btn-primary"
-                      style={{ flex: 1 }}
-                    >
-                      <Edit2 size={15} /> Chỉnh sửa phòng
-                    </button>
-                    <button
-                      onClick={() => handleDelete(selectedRoom.id, selectedRoom.roomCode)}
-                      className="btn btn-outline"
-                      style={{ color: '#ef4444', borderColor: '#fecaca' }}
-                    >
-                      <Trash2 size={15} /> Xóa
-                    </button>
-                  </div>
-                </>
-              );
-            })()}
-          </div>
-        </div>
-      )}
-
-      {/* Modal Thêm / Sửa Phòng */}
-      {showModal && (
-        <div className="modal-overlay" onClick={() => setShowModal(false)}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-              <h2 style={{ fontSize: '18px', fontWeight: 800 }}>
-                {editingRoom ? `Sửa Thông Tin Phòng ${editingRoom.roomCode}` : 'Thêm Phòng Mới'}
-              </h2>
-              <button onClick={() => setShowModal(false)} style={{ background: 'transparent', border: 'none', cursor: 'pointer' }}>
-                <X size={18} />
-              </button>
+      <Modal
+        open={Boolean(selectedRoom)}
+        onClose={() => setSelectedRoom(null)}
+        maxWidth={520}
+        title={
+          selectedRoom && (
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+              Phòng {selectedRoom.roomCode}
+              <StatusBadge type="room" status={selectedRoom.status} />
+            </span>
+          )
+        }
+        subtitle={
+          selectedRoom &&
+          `Tầng ${selectedRoom.floor} • ${selectedRoom.area} m² • Tối đa ${selectedRoom.maxOccupants || 2} người`
+        }
+      >
+        {selectedRoom && (
+          <>
+            {/* Giá thuê */}
+            <div style={{ padding: '14px 16px', background: '#f8fafc', borderRadius: '10px', border: '1px solid #e2e8f0', marginBottom: '16px' }}>
+              <div style={{ fontSize: '12px', color: '#64748b' }}>Giá thuê niêm yết</div>
+              <div style={{ fontSize: '22px', fontWeight: 800, color: '#4f46e5', marginTop: '2px' }}>
+                {formatMoney(selectedRoom.basePrice)}
+                <span style={{ fontSize: '13px', fontWeight: 500, color: '#64748b' }}>/tháng</span>
+              </div>
             </div>
 
-            <form onSubmit={handleSubmit}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                <div className="form-group">
-                  <label className="form-label">Mã phòng *</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="VD: P103"
-                    value={formData.roomCode}
-                    onChange={(e) => setFormData({ ...formData, roomCode: e.target.value })}
-                    className="form-input"
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label">Tầng số *</label>
-                  <input
-                    type="number"
-                    min="1"
-                    required
-                    value={formData.floor}
-                    onChange={(e) => setFormData({ ...formData, floor: e.target.value })}
-                    className="form-input"
-                  />
-                </div>
+            {/* Thông tin khách thuê hiện tại */}
+            <div style={{ marginBottom: '16px' }}>
+              <div style={{ fontSize: '12px', fontWeight: 700, color: '#475569', textTransform: 'uppercase', marginBottom: '8px' }}>
+                Người thuê hiện tại
               </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                <div className="form-group">
-                  <label className="form-label">Diện tích (m²) *</label>
-                  <input
-                    type="number"
-                    step="0.5"
-                    required
-                    value={formData.area}
-                    onChange={(e) => setFormData({ ...formData, area: e.target.value })}
-                    className="form-input"
-                  />
+              {tenant ? (
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap', padding: '12px 14px', background: '#eef2ff', borderRadius: '10px', border: '1px solid #c7d2fe' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <User size={18} color="#4f46e5" />
+                    <div>
+                      <strong style={{ fontSize: '14px', color: '#1e1b4b' }}>{tenant.fullName}</strong>
+                      <div style={{ fontSize: '12px', color: '#4338ca', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '2px' }}>
+                        <Phone size={12} /> {tenant.phone || 'Chưa có SĐT'}
+                      </div>
+                    </div>
+                  </div>
+                  {activeContract?.endDate && (
+                    <div style={{ fontSize: '11px', color: '#4338ca' }}>
+                      <Calendar size={12} style={{ verticalAlign: 'middle', marginRight: '4px' }} />
+                      Hết hạn: {formatDate(activeContract.endDate)}
+                    </div>
+                  )}
                 </div>
-
-                <div className="form-group">
-                  <label className="form-label">Giá thuê niêm yết (VNĐ) *</label>
-                  <input
-                    type="number"
-                    step="50000"
-                    required
-                    value={formData.basePrice}
-                    onChange={(e) => setFormData({ ...formData, basePrice: e.target.value })}
-                    className="form-input"
-                  />
+              ) : (
+                <div style={{ padding: '12px 14px', background: '#f8fafc', borderRadius: '10px', fontSize: '13px', color: '#94a3b8', fontStyle: 'italic' }}>
+                  {selectedRoom.status === 'MAINTENANCE'
+                    ? 'Phòng đang tiến hành bảo trì, chưa thể cho thuê.'
+                    : selectedRoom.status === 'INACTIVE'
+                      ? 'Phòng đã ngừng sử dụng.'
+                      : 'Hiện chưa có người thuê.'}
                 </div>
-              </div>
+              )}
+            </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                <div className="form-group">
-                  <label className="form-label">Trạng thái hiện tại</label>
-                  <select
-                    value={formData.status}
-                    onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                    className="form-select"
-                  >
-                    <option value="VACANT">Còn trống</option>
-                    <option value="RENTED">Đang cho thuê</option>
-                    <option value="MAINTENANCE">Đang sửa chữa / bảo trì</option>
-                  </select>
+            {/* Tiện nghi & Mô tả */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '20px', fontSize: '13px', color: '#334155' }}>
+              <div>
+                <strong>Tiện nghi:</strong> {selectedRoom.amenities || 'Chưa cập nhật'}
+              </div>
+              {selectedRoom.description && (
+                <div>
+                  <strong>Mô tả:</strong> {selectedRoom.description}
                 </div>
+              )}
+            </div>
 
-                <div className="form-group">
-                  <label className="form-label">Số người tối đa</label>
-                  <input
-                    type="number"
-                    min="1"
-                    value={formData.maxOccupants}
-                    onChange={(e) => setFormData({ ...formData, maxOccupants: e.target.value })}
-                    className="form-input"
-                  />
-                </div>
-              </div>
+            {/* Nút hành động */}
+            <div style={{ display: 'flex', gap: '10px', borderTop: '1px solid #f1f5f9', paddingTop: '14px' }}>
+              <button
+                onClick={() => {
+                  const target = selectedRoom;
+                  setSelectedRoom(null);
+                  openEditModal(target);
+                }}
+                className="btn btn-primary"
+                style={{ flex: 1 }}
+              >
+                <Edit2 size={15} /> Chỉnh sửa phòng
+              </button>
+              <button
+                onClick={() => handleDelete(selectedRoom.id, selectedRoom.roomCode)}
+                className="btn btn-outline"
+                style={{ color: '#ef4444', borderColor: '#fecaca' }}
+              >
+                <Trash2 size={15} /> Xóa
+              </button>
+            </div>
+          </>
+        )}
+      </Modal>
 
-              <div className="form-group">
-                <label className="form-label">Trang thiết bị & Tiện nghi</label>
-                <input
-                  type="text"
-                  placeholder="Điều hòa, Nóng lạnh, Tủ lạnh, Gác lửng..."
-                  value={formData.amenities}
-                  onChange={(e) => setFormData({ ...formData, amenities: e.target.value })}
-                  className="form-input"
-                />
-              </div>
+      {/* Modal Thêm / Sửa Phòng */}
+      <Modal
+        open={showModal}
+        onClose={() => setShowModal(false)}
+        dismissible={!saving}
+        title={editingRoom ? `Sửa Thông Tin Phòng ${editingRoom.roomCode}` : 'Thêm Phòng Mới'}
+      >
+        <form onSubmit={handleSubmit}>
+          <div className="form-grid-2">
+            <div className="form-group">
+              <label className="form-label">Mã phòng *</label>
+              <input
+                type="text"
+                required
+                placeholder="VD: P103"
+                value={formData.roomCode}
+                onChange={(e) => setFormData({ ...formData, roomCode: e.target.value })}
+                className="form-input"
+              />
+            </div>
 
-              <div className="form-group">
-                <label className="form-label">Mô tả thêm</label>
-                <textarea
-                  rows="2"
-                  placeholder="Mô tả hướng cửa, vị trí phơi đồ..."
-                  value={formData.description}
-                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                  className="form-textarea"
-                />
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '16px' }}>
-                <button type="button" onClick={() => setShowModal(false)} className="btn btn-secondary">
-                  Hủy bỏ
-                </button>
-                <button type="submit" className="btn btn-primary">
-                  {editingRoom ? 'Lưu Thay Đổi' : 'Tạo Phòng'}
-                </button>
-              </div>
-            </form>
+            <div className="form-group">
+              <label className="form-label">Tầng số *</label>
+              <input
+                type="number"
+                min="1"
+                required
+                value={formData.floor}
+                onChange={(e) => setFormData({ ...formData, floor: e.target.value })}
+                className="form-input"
+              />
+            </div>
           </div>
-        </div>
-      )}
+
+          <div className="form-grid-2">
+            <div className="form-group">
+              <label className="form-label">Diện tích (m²) *</label>
+              <input
+                type="number"
+                step="0.5"
+                required
+                value={formData.area}
+                onChange={(e) => setFormData({ ...formData, area: e.target.value })}
+                className="form-input"
+              />
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Giá thuê niêm yết (VNĐ) *</label>
+              <input
+                type="number"
+                step="50000"
+                required
+                value={formData.basePrice}
+                onChange={(e) => setFormData({ ...formData, basePrice: e.target.value })}
+                className="form-input"
+              />
+            </div>
+          </div>
+
+          <div className="form-grid-2">
+            <div className="form-group">
+              <label className="form-label">Trạng thái hiện tại</label>
+              <select
+                value={formData.status}
+                onChange={(e) => setFormData({ ...formData, status: e.target.value })}
+                className="form-select"
+              >
+                <option value="VACANT">Còn trống</option>
+                <option value="RENTED">Đang cho thuê</option>
+                <option value="MAINTENANCE">Đang sửa chữa / bảo trì</option>
+                {formData.status === 'INACTIVE' && <option value="INACTIVE">Ngừng sử dụng</option>}
+              </select>
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Số người tối đa</label>
+              <input
+                type="number"
+                min="1"
+                value={formData.maxOccupants}
+                onChange={(e) => setFormData({ ...formData, maxOccupants: e.target.value })}
+                className="form-input"
+              />
+            </div>
+          </div>
+
+          <div className="form-group">
+            <label className="form-label">Trang thiết bị & Tiện nghi</label>
+            <input
+              type="text"
+              placeholder="Điều hòa, Nóng lạnh, Tủ lạnh, Gác lửng..."
+              value={formData.amenities}
+              onChange={(e) => setFormData({ ...formData, amenities: e.target.value })}
+              className="form-input"
+            />
+          </div>
+
+          <div className="form-group">
+            <label className="form-label">Mô tả thêm</label>
+            <textarea
+              rows="2"
+              placeholder="Mô tả hướng cửa, vị trí phơi đồ..."
+              value={formData.description}
+              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+              className="form-textarea"
+            />
+          </div>
+
+          <div className="modal-footer">
+            <button type="button" onClick={() => setShowModal(false)} className="btn btn-secondary" disabled={saving}>
+              Hủy bỏ
+            </button>
+            <button type="submit" className="btn btn-primary" disabled={saving}>
+              {saving ? 'Đang lưu...' : editingRoom ? 'Lưu Thay Đổi' : 'Tạo Phòng'}
+            </button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

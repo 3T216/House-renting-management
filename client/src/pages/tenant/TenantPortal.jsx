@@ -1,23 +1,37 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Home, Receipt, QrCode, AlertCircle, CheckCircle2, Send, Clock, FileText, ArrowRight } from 'lucide-react';
+import { Home, Receipt, QrCode, AlertCircle, Send, Clock, FileText, ArrowRight, MessageSquareWarning } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
+import useLoad from '../../hooks/useLoad';
+import { useToast } from '../../components/Toast';
 import VietQrModal from '../../components/VietQrModal';
+import StatusBadge from '../../components/StatusBadge';
+import Loading from '../../components/Loading';
+import ErrorState from '../../components/ErrorState';
+import EmptyState from '../../components/EmptyState';
+import { formatMoney, formatDate, formatDateTime } from '../../utils/format';
+import { getErrorMessage } from '../../utils/error';
 
 export default function TenantPortal({ section = 'room' }) {
   const { user } = useAuth();
-  const [invoices, setInvoices] = useState([]);
-  const [feedbacks, setFeedbacks] = useState([]);
+  const toast = useToast();
+  const { data, loading, error, reload } = useLoad(async () => {
+    const [invRes, fbRes] = await Promise.all([
+      api.get('/invoices'),
+      api.get('/feedbacks'),
+    ]);
+    return { invoices: invRes.data, feedbacks: fbRes.data };
+  });
+  const invoices = data?.invoices || [];
+  const feedbacks = data?.feedbacks || [];
   const [selectedInvoice, setSelectedInvoice] = useState(null);
-  const [loading, setLoading] = useState(true);
 
   // Form gửi phản ánh
   const [fbTitle, setFbTitle] = useState('');
   const [fbContent, setFbContent] = useState('');
   const [fbCategory, setFbCategory] = useState('REPAIR');
   const [fbSubmitting, setFbSubmitting] = useState(false);
-  const [fbSuccess, setFbSuccess] = useState(false);
 
   // Phản hồi trực tiếp trong lịch sử
   const [replyInputs, setReplyInputs] = useState({});
@@ -26,29 +40,19 @@ export default function TenantPortal({ section = 'room' }) {
   const activeContract = user?.contracts?.[0];
   const room = activeContract?.room;
 
-  const fetchData = async () => {
+  const openInvoice = async (invoiceId) => {
     try {
-      const [invRes, fbRes] = await Promise.all([
-        api.get('/invoices'),
-        api.get('/feedbacks'),
-      ]);
-      setInvoices(invRes.data);
-      setFeedbacks(fbRes.data);
+      const res = await api.get(`/invoices/${invoiceId}`);
+      setSelectedInvoice(res.data);
     } catch (err) {
-      console.error(err);
-    } finally {
-      setLoading(false);
+      toast.error(getErrorMessage(err, 'Không mở được hóa đơn.'));
     }
   };
-
-  useEffect(() => {
-    fetchData();
-  }, []);
 
   const handleSendFeedback = async (e) => {
     e.preventDefault();
     if (!room) {
-      alert('Bạn chưa được gán vào hợp đồng phòng nào.');
+      toast.warning('Bạn chưa được gán vào hợp đồng phòng nào.');
       return;
     }
     setFbSubmitting(true);
@@ -61,11 +65,10 @@ export default function TenantPortal({ section = 'room' }) {
       });
       setFbTitle('');
       setFbContent('');
-      setFbSuccess(true);
-      setTimeout(() => setFbSuccess(false), 3000);
-      fetchData();
+      toast.success('Gửi phản ánh thành công! Chủ trọ đã nhận được thông báo.');
+      reload();
     } catch (err) {
-      alert(err.response?.data?.message || 'Lỗi khi gửi phản ánh.');
+      toast.error(getErrorMessage(err, 'Lỗi khi gửi phản ánh.'));
     } finally {
       setFbSubmitting(false);
     }
@@ -80,17 +83,16 @@ export default function TenantPortal({ section = 'room' }) {
     try {
       await api.post(`/feedbacks/${feedbackId}/messages`, { content });
       setReplyInputs((prev) => ({ ...prev, [feedbackId]: '' }));
-      await fetchData();
+      await reload();
     } catch (err) {
-      alert(err.response?.data?.message || 'Lỗi khi gửi phản hồi.');
+      toast.error(getErrorMessage(err, 'Lỗi khi gửi phản hồi.'));
     } finally {
       setReplySubmittingId(null);
     }
   };
 
-  if (loading) {
-    return <div style={{ padding: '40px', textAlign: 'center', color: '#64748b' }}>Đang nạp dữ liệu...</div>;
-  }
+  if (loading) return <Loading label="Đang nạp dữ liệu..." />;
+  if (error) return <ErrorState message={error} onRetry={reload} />;
 
   const unpaidCount = invoices.filter((inv) => inv.status === 'UNPAID' || inv.status === 'OVERDUE').length;
   const openFeedbackCount = feedbacks.filter((fb) => fb.status !== 'RESOLVED').length;
@@ -101,10 +103,10 @@ export default function TenantPortal({ section = 'room' }) {
       {section === 'room' && (
         <>
           <div
+            className="hero-banner"
             style={{
               background: 'linear-gradient(135deg, #1e1b4b 0%, #312e81 100%)',
               borderRadius: '16px',
-              padding: '28px 32px',
               color: '#ffffff',
               display: 'flex',
               justifyContent: 'space-between',
@@ -131,13 +133,13 @@ export default function TenantPortal({ section = 'room' }) {
             </div>
 
             {room && (
-              <div style={{ background: 'rgba(255, 255, 255, 0.1)', padding: '14px 20px', borderRadius: '12px', textAlign: 'right' }}>
+              <div className="hero-banner-side" style={{ background: 'rgba(255, 255, 255, 0.1)', padding: '14px 20px', borderRadius: '12px' }}>
                 <span style={{ fontSize: '12px', color: '#cbd5e1' }}>Tiền phòng thỏa thuận:</span>
                 <div style={{ fontSize: '22px', fontWeight: 800, color: '#38bdf8' }}>
-                  {Number(activeContract?.monthlyRent).toLocaleString('vi-VN')} đ<span style={{ fontSize: '12px', color: '#cbd5e1' }}>/tháng</span>
+                  {formatMoney(activeContract?.monthlyRent)}<span style={{ fontSize: '12px', color: '#cbd5e1' }}>/tháng</span>
                 </div>
                 <span style={{ fontSize: '11px', color: '#a5b4fc' }}>
-                  Hợp đồng đến: {new Date(activeContract?.endDate).toLocaleDateString('vi-VN')}
+                  Hợp đồng đến: {formatDate(activeContract?.endDate)}
                 </span>
               </div>
             )}
@@ -199,7 +201,7 @@ export default function TenantPortal({ section = 'room' }) {
                 <h2 className="card-title">
                   <FileText size={20} color="#4f46e5" /> Thông Tin Hợp Đồng Thuê Phòng
                 </h2>
-                <span className="badge badge-paid">Đang hiệu lực</span>
+                <StatusBadge type="contract" status={activeContract.status || 'ACTIVE'} />
               </div>
               <div className="grid-cols-4">
                 <div>
@@ -209,19 +211,19 @@ export default function TenantPortal({ section = 'room' }) {
                 <div>
                   <span style={{ fontSize: '12px', color: '#64748b' }}>Ngày bắt đầu</span>
                   <p style={{ fontWeight: 700, fontSize: '15px', marginTop: '4px' }}>
-                    {new Date(activeContract.startDate).toLocaleDateString('vi-VN')}
+                    {formatDate(activeContract.startDate)}
                   </p>
                 </div>
                 <div>
                   <span style={{ fontSize: '12px', color: '#64748b' }}>Ngày kết thúc</span>
                   <p style={{ fontWeight: 700, fontSize: '15px', marginTop: '4px' }}>
-                    {new Date(activeContract.endDate).toLocaleDateString('vi-VN')}
+                    {formatDate(activeContract.endDate)}
                   </p>
                 </div>
                 <div>
                   <span style={{ fontSize: '12px', color: '#64748b' }}>Tiền cọc</span>
                   <p style={{ fontWeight: 700, fontSize: '15px', marginTop: '4px', color: '#4f46e5' }}>
-                    {Number(activeContract.depositAmount || 0).toLocaleString('vi-VN')} đ
+                    {formatMoney(activeContract.depositAmount || 0)}
                   </p>
                 </div>
               </div>
@@ -256,45 +258,36 @@ export default function TenantPortal({ section = 'room' }) {
             <tbody>
               {invoices.length === 0 ? (
                 <tr>
-                  <td colSpan="7" style={{ textAlign: 'center', padding: '32px', color: '#94a3b8' }}>
-                    Chưa có hóa đơn nào được phát hành cho bạn.
+                  <td colSpan="7">
+                    <EmptyState
+                      compact
+                      icon={Receipt}
+                      title="Chưa có hóa đơn"
+                      message="Hóa đơn sẽ hiện ở đây khi chủ trọ phát hành."
+                    />
                   </td>
                 </tr>
               ) : (
                 invoices.map((inv) => {
-                  let badge = <span className="badge badge-unpaid">Chưa thanh toán</span>;
-                  if (inv.status === 'PAID') {
-                    badge = <span className="badge badge-paid">Đã thanh toán</span>;
-                  } else if (inv.status === 'PENDING_APPROVAL') {
-                    badge = <span className="badge badge-pending">Đã nộp bill, chờ duyệt</span>;
-                  } else if (inv.status === 'OVERDUE') {
-                    badge = <span className="badge badge-overdue">Quá hạn</span>;
-                  }
-
                   const isPayable = inv.status === 'UNPAID' || inv.status === 'OVERDUE';
 
                   return (
                     <tr key={inv.id}>
                       <td><strong>Tháng {inv.month}/{inv.year}</strong></td>
-                      <td>{Number(inv.roomCharge).toLocaleString('vi-VN')} đ</td>
+                      <td>{formatMoney(inv.roomCharge)}</td>
                       <td style={{ fontSize: '12px', color: '#64748b' }}>
-                        Điện: {Number(inv.electricityCharge).toLocaleString('vi-VN')} đ • Nước: {Number(inv.waterCharge).toLocaleString('vi-VN')} đ
+                        Điện: {formatMoney(inv.electricityCharge)} • Nước: {formatMoney(inv.waterCharge)}
                       </td>
                       <td>
                         <strong style={{ fontSize: '16px', color: '#4f46e5' }}>
-                          {Number(inv.totalAmount).toLocaleString('vi-VN')} đ
+                          {formatMoney(inv.totalAmount)}
                         </strong>
                       </td>
-                      <td style={{ fontSize: '13px', color: '#64748b' }}>
-                        {new Date(inv.dueDate).toLocaleDateString('vi-VN')}
-                      </td>
-                      <td>{badge}</td>
+                      <td style={{ fontSize: '13px', color: '#64748b' }}>{formatDate(inv.dueDate)}</td>
+                      <td><StatusBadge type="invoice" status={inv.status} /></td>
                       <td>
                         <button
-                          onClick={async () => {
-                            const res = await api.get(`/invoices/${inv.id}`);
-                            setSelectedInvoice(res.data);
-                          }}
+                          onClick={() => openInvoice(inv.id)}
                           className={`btn btn-sm ${isPayable ? 'btn-primary' : 'btn-outline'}`}
                           style={{ fontSize: '12px' }}
                         >
@@ -319,12 +312,6 @@ export default function TenantPortal({ section = 'room' }) {
           <h2 className="card-title" style={{ marginBottom: '16px' }}>
             <AlertCircle size={20} color="#f59e0b" /> Báo Cáo Sự Cố & Hỏng Hóc
           </h2>
-
-          {fbSuccess && (
-            <div style={{ background: '#d1fae5', color: '#065f46', padding: '10px 14px', borderRadius: '8px', fontSize: '13px', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <CheckCircle2 size={16} /> Gửi phản ánh thành công! Chủ trọ đã nhận được thông báo.
-            </div>
-          )}
 
           <form onSubmit={handleSendFeedback}>
             <div className="form-group">
@@ -380,9 +367,7 @@ export default function TenantPortal({ section = 'room' }) {
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', maxHeight: '520px', overflowY: 'auto' }}>
             {feedbacks.length === 0 ? (
-              <p style={{ color: '#94a3b8', fontSize: '13px', textAlign: 'center', padding: '30px' }}>
-                Bạn chưa gửi yêu cầu nào.
-              </p>
+              <EmptyState compact icon={MessageSquareWarning} title="Bạn chưa gửi yêu cầu nào" />
             ) : (
               feedbacks.map((fb) => {
                 const hasReplies = Boolean(fb.landlordReply) || (fb.replies && fb.replies.length > 0);
@@ -391,13 +376,7 @@ export default function TenantPortal({ section = 'room' }) {
                   <div key={fb.id} style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '14px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '6px' }}>
                       <strong style={{ fontSize: '14px', color: '#0f172a' }}>{fb.title}</strong>
-                      {fb.status === 'RESOLVED' ? (
-                        <span className="badge badge-paid">Đã xử lý xong</span>
-                      ) : fb.status === 'IN_PROGRESS' ? (
-                        <span className="badge badge-pending">Đang sửa chữa</span>
-                      ) : (
-                        <span className="badge badge-unpaid">Chờ tiếp nhận</span>
-                      )}
+                      <StatusBadge type="feedback" status={fb.status} />
                     </div>
                     <p style={{ fontSize: '13px', color: '#475569', marginBottom: '8px' }}>{fb.content}</p>
 
@@ -431,7 +410,7 @@ export default function TenantPortal({ section = 'room' }) {
                                   {isLandlordReply ? 'Chủ trọ' : 'Bạn'}
                                 </strong>
                                 <span style={{ fontSize: '10px', color: '#94a3b8' }}>
-                                  {new Date(rep.createdAt).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}
+                                  {formatDateTime(rep.createdAt)}
                                 </span>
                               </div>
                               <p style={{ color: '#1e293b' }}>{rep.content}</p>
@@ -470,7 +449,7 @@ export default function TenantPortal({ section = 'room' }) {
                     )}
 
                     <span style={{ fontSize: '11px', color: '#94a3b8', display: 'block', marginTop: '8px' }}>
-                      Gửi lúc: {new Date(fb.createdAt).toLocaleDateString('vi-VN')}
+                      Gửi lúc: {formatDate(fb.createdAt)}
                     </span>
                   </div>
                 );
@@ -486,7 +465,7 @@ export default function TenantPortal({ section = 'room' }) {
         <VietQrModal
           invoice={selectedInvoice}
           onClose={() => setSelectedInvoice(null)}
-          onPaymentSubmitted={fetchData}
+          onPaymentSubmitted={reload}
         />
       )}
     </div>
