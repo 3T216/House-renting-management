@@ -61,7 +61,7 @@ export default function Tenants() {
             type="search"
             className="form-input"
             style={{ paddingLeft: '34px', paddingTop: '7px', paddingBottom: '7px', fontSize: '13px' }}
-            placeholder="Tìm theo tên, SĐT, email, CCCD, mã phòng..."
+            placeholder="Tìm tên, SĐT, email, phòng..."
             aria-label="Tìm khách thuê"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -74,7 +74,7 @@ export default function Tenants() {
 
       <div className="card" style={{ padding: 0 }}>
         <div className="table-container">
-          <table className="data-table">
+          <table className="data-table table-stack">
             <thead>
               <tr>
                 <th>Khách thuê</th>
@@ -99,7 +99,7 @@ export default function Tenants() {
               ) : (
                 tenants.map((t) => (
                   <tr key={t.id}>
-                    <td>
+                    <td data-label="Khách thuê">
                       <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                         <img
                           src={t.avatarUrl || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(t.fullName)}`}
@@ -113,11 +113,11 @@ export default function Tenants() {
                         </div>
                       </div>
                     </td>
-                    <td>
+                    <td data-label="Liên hệ">
                       {t.phone || '—'}
                       {t.identityCard && <span className="cell-note">CCCD {t.identityCard}</span>}
                     </td>
-                    <td>
+                    <td data-label="Phòng đang ở">
                       {t.activeContracts.length === 0 ? (
                         <span style={{ color: '#94a3b8', fontSize: '13px' }}>Chưa thuê phòng nào</span>
                       ) : (
@@ -131,14 +131,14 @@ export default function Tenants() {
                         </div>
                       )}
                     </td>
-                    <td>
+                    <td data-label="Số nợ">
                       {t.outstandingDebt > 0 ? (
                         <strong className="text-danger">{formatMoney(t.outstandingDebt)}</strong>
                       ) : (
                         <span className="text-ok">Không nợ</span>
                       )}
                     </td>
-                    <td>
+                    <td data-label="Thao tác">
                       <div className="row-actions">
                         <button type="button" className="btn btn-outline btn-sm" onClick={() => setDialog({ kind: 'detail', tenant: t })} aria-label={`Xem chi tiết ${t.fullName}`}>
                           <Eye size={13} /> Chi tiết

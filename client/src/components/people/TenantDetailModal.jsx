@@ -55,7 +55,7 @@ export default function TenantDetailModal({ tenantId, fallbackName, onClose }) {
               <EmptyState compact icon={FileText} title="Chưa thuê phòng nào" message="Lập hợp đồng ở trang Hợp đồng để khách có phòng." />
             ) : (
               <div className="table-container">
-                <table className="data-table">
+                <table className="data-table table-stack">
                   <thead>
                     <tr>
                       <th>Phòng</th>
@@ -69,20 +69,20 @@ export default function TenantDetailModal({ tenantId, fallbackName, onClose }) {
                   <tbody>
                     {tenant.contracts.map((c) => (
                       <tr key={c.id}>
-                        <td>
+                        <td data-label="Phòng">
                           <strong>{c.room?.roomCode}</strong>
                         </td>
-                        <td>
+                        <td data-label="Thời gian thuê">
                           {formatDate(c.startDate)} đến {formatDate(c.endDate)}
                           {c.terminatedAt && <span className="cell-note">Trả phòng {formatDate(c.terminatedAt)}</span>}
                         </td>
-                        <td>{formatMoney(c.monthlyRent)}</td>
-                        <td>
+                        <td data-label="Giá thuê">{formatMoney(c.monthlyRent)}</td>
+                        <td data-label="Tiền cọc">
                           {formatMoney(c.depositAmount)}
                           {c.status === 'TERMINATED' && <span className="cell-note">Hoàn lại {formatMoney(c.depositRefund || 0)}</span>}
                         </td>
-                        <td>{c.occupants?.length > 0 ? c.occupants.map((o) => o.fullName).join(', ') : 'Không có'}</td>
-                        <td>
+                        <td data-label="Người ở cùng">{c.occupants?.length > 0 ? c.occupants.map((o) => o.fullName).join(', ') : 'Không có'}</td>
+                        <td data-label="Trạng thái">
                           <StatusBadge type="contract" status={c.status} />
                         </td>
                       </tr>
@@ -101,7 +101,7 @@ export default function TenantDetailModal({ tenantId, fallbackName, onClose }) {
               <EmptyState compact icon={Receipt} title="Chưa có hóa đơn" />
             ) : (
               <div className="table-container">
-                <table className="data-table">
+                <table className="data-table table-stack">
                   <thead>
                     <tr>
                       <th>Kỳ</th>
@@ -115,16 +115,16 @@ export default function TenantDetailModal({ tenantId, fallbackName, onClose }) {
                   <tbody>
                     {tenant.invoices.map((inv) => (
                       <tr key={inv.id}>
-                        <td>{formatPeriod(inv.month, inv.year)}</td>
-                        <td>{inv.room?.roomCode}</td>
-                        <td>
+                        <td data-label="Kỳ">{formatPeriod(inv.month, inv.year)}</td>
+                        <td data-label="Phòng">{inv.room?.roomCode}</td>
+                        <td data-label="Tổng tiền">
                           <strong>{formatMoney(inv.totalAmount)}</strong>
                         </td>
-                        <td>{formatDate(inv.dueDate)}</td>
-                        <td>
+                        <td data-label="Hạn nộp">{formatDate(inv.dueDate)}</td>
+                        <td data-label="Trạng thái">
                           <StatusBadge type="invoice" status={inv.status} />
                         </td>
-                        <td>{METHOD_LABELS[inv.paymentMethod] || '—'}</td>
+                        <td data-label="Cách trả">{METHOD_LABELS[inv.paymentMethod] || '—'}</td>
                       </tr>
                     ))}
                   </tbody>
