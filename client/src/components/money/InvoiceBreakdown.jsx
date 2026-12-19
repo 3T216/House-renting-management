@@ -1,5 +1,6 @@
 import React from 'react';
 import { formatMoney, formatNumber } from '../../utils/format';
+import { daysInMonth } from './period';
 
 // Bảng từng khoản của hóa đơn: tiền phòng, điện (số cũ, số mới, đơn giá), nước, internet, rác, phí khác.
 // Dùng chung cho hộp chi tiết của chủ trọ và hộp thanh toán của khách.
@@ -41,6 +42,11 @@ export default function InvoiceBreakdown({ invoice }) {
       <li className="inv-line">
         <div className="inv-line-text">
           <div className="inv-line-main">Tiền phòng</div>
+          {invoice.stayedDays && (
+            <div className="inv-line-sub">
+              Ở {invoice.stayedDays}/{daysInMonth(invoice.month, invoice.year)} ngày
+            </div>
+          )}
         </div>
         <div className="inv-line-amount">{formatMoney(invoice.roomCharge)}</div>
       </li>

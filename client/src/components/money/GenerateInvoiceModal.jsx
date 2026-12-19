@@ -4,12 +4,13 @@ import { Link } from 'react-router-dom';
 import Modal from '../Modal';
 import { useToast } from '../Toast';
 import PeriodPicker from './PeriodPicker';
-import { currentPeriod, defaultDueDateFor } from './period';
+import { currentPeriod, daysInMonth, defaultDueDateFor, proratedRent } from './period';
 import { formatNumber } from '../../utils/format';
 import { getErrorMessage } from '../../utils/error';
 import api from '../../services/api';
 
-// Lập hóa đơn cho một phòng. Tiền phòng điền sẵn theo hợp đồng, sửa được cho tháng ở không trọn.
+// Lập hóa đơn cho một phòng. Tiền phòng điền sẵn theo hợp đồng và số ngày ở trong tháng;
+// sửa số ngày thì tiền tính lại, hoặc nhập thẳng số tiền.
 // Kiểm trước (qua /utilities/status) phòng đã ghi điện nước chưa, đã có hóa đơn chưa,
 // để chủ trọ biết lý do ngay thay vì chờ máy chủ báo lỗi.
 //
@@ -23,7 +24,9 @@ export default function GenerateInvoiceModal({ rooms, initial, onClose, onCreate
     month: initial?.month ?? currentPeriod().month,
     year: initial?.year ?? currentPeriod().year,
   }));
+  const [stayedDays, setStayedDays] = useState('');
   const [roomCharge, setRoomCharge] = useState('');
+  const [chargeTouched, setChargeTouched] = useState(false);
   const [otherCharge, setOtherCharge] = useState('0');
   const [dueDate, setDueDate] = useState(() => defaultDueDateFor(period.month, period.year));
   const [dueTouched, setDueTouched] = useState(false);
@@ -33,12 +36,6 @@ export default function GenerateInvoiceModal({ rooms, initial, onClose, onCreate
   const [statusError, setStatusError] = useState('');
 
   const room = rooms.find((r) => String(r.id) === roomId);
-
-  // Chọn phòng thì điền sẵn tiền phòng theo hợp đồng
-  useEffect(() => {
-    setRoomCharge(room ? String(room.monthlyRent) : '');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [roomId]);
 
   // Đổi kỳ thì hạn nộp đi theo (trừ khi chủ trọ đã tự chọn)
   useEffect(() => {
@@ -60,6 +57,26 @@ export default function GenerateInvoiceModal({ rooms, initial, onClose, onCreate
   }, [period.month, period.year]);
 
   const row = statusRows?.find((r) => String(r.roomId) === roomId);
+  const totalDays = daysInMonth(period.month, period.year);
+  const monthlyRent = row?.monthlyRent ?? room?.monthlyRent;
+
+  // Chọn phòng hoặc đổi kỳ thì điền lại số ngày ở và tiền phòng theo hợp đồng
+  useEffect(() => {
+    const days = row?.stayedDays ?? totalDays;
+    setStayedDays(roomId ? String(days) : '');
+    setRoomCharge(monthlyRent === undefined ? '' : String(proratedRent(monthlyRent, days, totalDays)));
+    setChargeTouched(false);
+  }, [roomId, row?.stayedDays, monthlyRent, totalDays]);
+
+  const handleDaysChange = (value) => {
+    setStayedDays(value);
+    const days = Number(value);
+    if (monthlyRent !== undefined && Number.isInteger(days) && days >= 1 && days <= totalDays) {
+      setRoomCharge(String(proratedRent(monthlyRent, days, totalDays)));
+      setChargeTouched(false);
+    }
+  };
+
   const periodText = `${period.month}/${period.year}`;
   let blocker = '';
   if (row) {
@@ -81,7 +98,8 @@ export default function GenerateInvoiceModal({ rooms, initial, onClose, onCreate
         dueDate: dueDate || undefined,
         note: note.trim() || undefined,
       };
-      if (roomCharge !== '') body.roomCharge = Number(roomCharge);
+      if (chargeTouched && roomCharge !== '') body.roomCharge = Number(roomCharge);
+      else if (row && stayedDays !== '') body.stayedDays = Number(stayedDays);
       const res = await api.post('/invoices/generate', body);
       toast.success(res.data.message || 'Đã lập hóa đơn.');
       onCreated?.(res.data.invoice);
@@ -151,6 +169,21 @@ export default function GenerateInvoiceModal({ rooms, initial, onClose, onCreate
 
         <div className="form-grid-2">
           <div className="form-group">
+            <label className="form-label" htmlFor="gen-days">Số ngày ở trong tháng</label>
+            <input
+              id="gen-days"
+              type="number"
+              min="1"
+              max={totalDays}
+              step="1"
+              value={stayedDays}
+              onChange={(e) => handleDaysChange(e.target.value)}
+              disabled={!roomId}
+              className="form-input"
+            />
+            <span className="field-hint">Tháng này có {totalDays} ngày. Khách sắp trả phòng thì nhập số ngày đã ở.</span>
+          </div>
+          <div className="form-group">
             <label className="form-label" htmlFor="gen-room-charge">Tiền phòng (đ)</label>
             <input
               id="gen-room-charge"
@@ -158,11 +191,17 @@ export default function GenerateInvoiceModal({ rooms, initial, onClose, onCreate
               min="0"
               step="1"
               value={roomCharge}
-              onChange={(e) => setRoomCharge(e.target.value)}
+              onChange={(e) => {
+                setRoomCharge(e.target.value);
+                setChargeTouched(true);
+              }}
               className="form-input"
             />
-            <span className="field-hint">Điền sẵn theo hợp đồng. Sửa nếu tháng này ở không trọn.</span>
+            <span className="field-hint">Tự tính theo số ngày ở, làm tròn tới nghìn đồng. Có thể nhập số khác.</span>
           </div>
+        </div>
+
+        <div className="form-grid-2">
           <div className="form-group">
             <label className="form-label" htmlFor="gen-other">Phí khác (đ)</label>
             <input
@@ -176,21 +215,20 @@ export default function GenerateInvoiceModal({ rooms, initial, onClose, onCreate
             />
             <span className="field-hint">Ví dụ: sửa đồ, phí gửi xe.</span>
           </div>
-        </div>
-
-        <div className="form-group">
-          <label className="form-label" htmlFor="gen-due">Hạn nộp *</label>
-          <input
-            id="gen-due"
-            type="date"
-            required
-            value={dueDate}
-            onChange={(e) => {
-              setDueTouched(true);
-              setDueDate(e.target.value);
-            }}
-            className="form-input"
-          />
+          <div className="form-group">
+            <label className="form-label" htmlFor="gen-due">Hạn nộp *</label>
+            <input
+              id="gen-due"
+              type="date"
+              required
+              value={dueDate}
+              onChange={(e) => {
+                setDueTouched(true);
+                setDueDate(e.target.value);
+              }}
+              className="form-input"
+            />
+          </div>
         </div>
 
         <div className="form-group">
@@ -202,7 +240,7 @@ export default function GenerateInvoiceModal({ rooms, initial, onClose, onCreate
             value={note}
             onChange={(e) => setNote(e.target.value)}
             className="form-textarea"
-            placeholder="Ví dụ: Ở từ ngày 10, tính nửa tháng tiền phòng."
+            placeholder="Ví dụ: Giảm tiền phòng vì sửa nhà vệ sinh."
           />
         </div>
 

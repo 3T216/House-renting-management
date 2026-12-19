@@ -242,6 +242,21 @@ flowchart TD
 - **Hủy hóa đơn khách cũ trước khi khách mới được lập**: lúc đó không còn hóa đơn nào giữ điện nước của kỳ, nên hóa đơn khách mới tính đủ.
 - **Trạng thái điện nước theo tháng** (`GET /api/utilities/status`): cột "đã có hóa đơn" xét theo hợp đồng đang ở, nên khách mới chưa có hóa đơn thì hiện chưa có, dù khách cũ đã có.
 
+### Tiền phòng khi ở không trọn tháng
+
+```text
+tiền phòng = tiền thuê × số ngày ở / số ngày của tháng, làm tròn tới nghìn đồng
+```
+
+- **Tháng đầu**: khách vào giữa tháng thì hệ thống tự tính từ ngày bắt đầu hợp đồng, kể cả ngày vào. Áp cho cả lập lẻ và lập hàng loạt.
+- **Tháng cuối**: hệ thống không biết trước ngày khách đi, nên khi lập hóa đơn lẻ chủ trọ nhập **Số ngày ở trong tháng**.
+- **Nhập thẳng tiền phòng** thì dùng đúng số đó, không chia theo ngày.
+- **Hợp đồng hết hạn mà khách chưa trả phòng** thì khách vẫn đang ở, nên vẫn tính đủ tháng.
+
+Ví dụ: tiền thuê 3.500.000 đ, khách vào ngày 19/12. Số ngày ở là 13, tiền phòng = 3.500.000 × 13 / 31 = 1.467.742, làm tròn thành **1.468.000 đ**.
+
+Internet và rác là khoản cố định theo tháng, không chia theo ngày.
+
 ## 6. Trả phòng và quyết toán
 
 Khách trả phòng thì chủ trọ thanh lý hợp đồng. Xem trước bằng `GET /api/contracts/:id/settlement`, chốt bằng `PUT /api/contracts/:id/terminate`.
@@ -288,7 +303,7 @@ Sau khi trả phòng, hợp đồng lưu `terminatedAt`, `damageFee`, `depositRe
 
 ## 8. Những chỗ hệ thống chưa làm (nói thẳng khi thuyết trình)
 
-- **Không chia tiền phòng theo ngày.** Khách vào giữa tháng hay trả phòng giữa tháng vẫn bị tính đủ tiền thuê của hợp đồng trong hóa đơn tháng đó. Khi lập hóa đơn lẻ, chủ trọ có thể nhập tiền phòng riêng (trường `roomCharge`) để tính theo ngày; lập hàng loạt thì luôn dùng tiền thuê của hợp đồng.
+- **Không tự biết ngày khách sắp trả phòng.** Tháng đầu tự tính theo ngày vào, còn tháng cuối chủ trọ phải nhập số ngày ở khi lập hóa đơn.
 - **Hóa đơn tháng cuối của khách cũ không tự lập sau khi trả phòng.** Hóa đơn chỉ lập được cho hợp đồng đang ở, nên nếu khách trả phòng giữa tháng, chủ trọ cần ghi số điện nước và lập hóa đơn **trước khi** bấm trả phòng. Nếu quên, phần điện nước đó sẽ dồn vào hóa đơn của khách vào sau.
 - **Một khu trọ, một chủ trọ.** Muốn nhiều chủ trọ dùng chung phải gắn chủ sở hữu cho mọi bảng, việc lớn hơn nhiều.
 - **Thanh toán chỉ ghi nhận, không nối cổng thanh toán.** Mã VietQR chỉ sinh sẵn số tiền và nội dung chuyển khoản; chủ trọ tự đối chiếu và duyệt.

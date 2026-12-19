@@ -231,7 +231,7 @@ Thêm `electricityOld`, `waterOld` khi là kỳ đầu của phòng hoặc khi `
 
 Lỗi `409` thường gặp: phòng chưa có người thuê; kỳ đã có hóa đơn nên khóa sửa; ghi chen kỳ cũ; không phải kỳ gần nhất. `400`: số mới nhỏ hơn số cũ, tháng tương lai, kỳ đầu thiếu số cũ.
 
-`GET /api/utilities/status` trả mảng; mỗi phần tử: `roomId`, `roomCode`, `floor`, `contractId`, `tenantName`, `contractCoversMonth`, `hasReading`, `hasInvoice` (xét theo hợp đồng đang ở), `reading`, `previous`, `invoice` (`{ id, status, totalAmount }`).
+`GET /api/utilities/status` trả mảng; mỗi phần tử: `roomId`, `roomCode`, `floor`, `contractId`, `tenantName`, `contractCoversMonth`, `monthlyRent`, `stayedDays` (số ngày ở tính từ ngày vào), `daysInMonth`, `hasReading`, `hasInvoice` (xét theo hợp đồng đang ở), `reading`, `previous`, `invoice` (`{ id, status, totalAmount }`).
 
 ### 2.6. Hóa đơn
 
@@ -257,7 +257,7 @@ Authorization: Bearer {token}
 { "roomId": 1, "month": 12, "year": 2026, "otherCharge": 50000, "note": "Phí sửa vòi nước", "dueDate": "2027-01-05" }
 ```
 
-`roomCharge`, `internetCharge`, `trashCharge` tùy chọn (không gửi thì lấy tiền thuê của hợp đồng và đơn giá trong Cài đặt); `otherCharge` mặc định 0; `dueDate` mặc định ngày 5 tháng sau. Phòng phải có hợp đồng đang ở, hợp đồng phải giao với tháng đó, tháng đó phải đã ghi điện nước. Đã có hóa đơn chưa hủy thì `409`. Trả `201`:
+`stayedDays` tùy chọn: số ngày ở trong tháng, dùng để chia tiền phòng (không gửi thì tính từ ngày bắt đầu hợp đồng). `roomCharge`, `internetCharge`, `trashCharge` tùy chọn (không gửi thì lấy tiền thuê của hợp đồng và đơn giá trong Cài đặt); gửi `roomCharge` thì `stayedDays` bị bỏ qua. Hóa đơn trả về `stayedDays` khi tiền phòng được chia theo ngày, ngược lại là `null`; `otherCharge` mặc định 0; `dueDate` mặc định ngày 5 tháng sau. Phòng phải có hợp đồng đang ở, hợp đồng phải giao với tháng đó, tháng đó phải đã ghi điện nước. Đã có hóa đơn chưa hủy thì `409`. Trả `201`:
 
 ```json
 {
