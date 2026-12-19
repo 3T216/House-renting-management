@@ -84,7 +84,7 @@ export const getUtilityStatus = async (req, res) => {
     const [reading, invoice, previous] = await Promise.all([
       prisma.utilityReading.findUnique({ where: { roomId_month_year: { roomId: contract.roomId, month, year } } }),
       prisma.invoice.findFirst({
-        where: { roomId: contract.roomId, month, year, status: { not: 'CANCELLED' } },
+        where: { contractId: contract.id, month, year, status: { not: 'CANCELLED' } },
         select: { id: true, status: true, totalAmount: true },
       }),
       findPreviousReading(prisma, contract.roomId, month, year),
