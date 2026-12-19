@@ -73,6 +73,16 @@ test('production: tệp trong assets được trả đúng loại và cho cache 
   assert.equal(res.buffer.toString('utf8'), ASSET_JS);
 });
 
+test('production: tệp có đuôi mà không tồn tại (gói cũ sau khi cập nhật) trả 404, không trả index.html giả làm mã JavaScript', async () => {
+  for (const url of ['/assets/app-cu.js', '/favicon.ico', '/assets/style.css']) {
+    const res = await server.api.get(url);
+    assert.equal(res.status, 404, url);
+    assert.doesNotMatch(res.headers.get('content-type'), /text\/html/, url);
+  }
+  // Đối chứng dương: đường dẫn của giao diện không đuôi vẫn ra index.html
+  assert.equal((await server.api.get('/rooms')).status, 200);
+});
+
 test('production: đường dẫn /api không bị index.html nuốt, API vẫn chạy', async () => {
   const unknown = await server.api.get('/api/khong-co-dau');
   assert.equal(unknown.status, 404);
