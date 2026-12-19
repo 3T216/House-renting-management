@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Plus, Edit2, Trash2, User, Users, Home, Calendar, Phone } from 'lucide-react';
 import api from '../../services/api';
@@ -20,6 +20,9 @@ import { getErrorMessage } from '../../utils/error';
 const ROOM_LABELS = STATUS_LABELS.room;
 
 // Màu ô phòng trên sơ đồ theo trạng thái
+// Thư viện biểu đồ khá nặng, chỉ tải khi mở chi tiết một phòng
+const RoomUsageChart = lazy(() => import('../../components/money/RoomUsageChart'));
+
 const STATUS_CONFIG = {
   VACANT: { bg: '#ecfdf5', border: '#10b981', text: '#065f46', dot: '#10b981' },
   RENTED: { bg: '#fef2f2', border: '#ef4444', text: '#991b1b', dot: '#ef4444' },
@@ -430,6 +433,16 @@ export default function Rooms() {
                       : 'Hiện chưa có người thuê.'}
                 </div>
               )}
+            </div>
+
+            {/* Điện nước đã dùng qua các kỳ */}
+            <div style={{ marginBottom: '16px' }}>
+              <div style={{ fontSize: '12px', fontWeight: 700, color: '#475569', textTransform: 'uppercase', marginBottom: '8px' }}>
+                Điện nước đã dùng
+              </div>
+              <Suspense fallback={<Loading inline label="Đang tải điện nước..." />}>
+                <RoomUsageChart roomId={selectedRoom.id} />
+              </Suspense>
             </div>
 
             {/* Tiện nghi & Mô tả */}
