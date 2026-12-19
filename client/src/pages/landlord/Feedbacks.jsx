@@ -4,11 +4,14 @@ import api from '../../services/api';
 import useLoad from '../../hooks/useLoad';
 import { useToast } from '../../components/Toast';
 import Modal from '../../components/Modal';
-import StatusBadge from '../../components/StatusBadge';
+import StatusBadge, { STATUS_LABELS } from '../../components/StatusBadge';
 import Loading from '../../components/Loading';
 import ErrorState from '../../components/ErrorState';
 import EmptyState from '../../components/EmptyState';
-import { formatDate } from '../../utils/format';
+import Field from '../../components/people/Field';
+import Callout from '../../components/people/Callout';
+import useAction from '../../components/people/useAction';
+import { formatDate, formatDateTime } from '../../utils/format';
 import { getErrorMessage } from '../../utils/error';
 
 export default function Feedbacks() {
@@ -18,33 +21,51 @@ export default function Feedbacks() {
     return res.data;
   });
   const feedbacks = data || [];
+  const [statusFilter, setStatusFilter] = useState('ALL');
   const [selectedFeedback, setSelectedFeedback] = useState(null);
   const [replyText, setReplyText] = useState('');
   const [newStatus, setNewStatus] = useState('IN_PROGRESS');
-  const [submitting, setSubmitting] = useState(false);
+  const [run, submitting] = useAction();
+  const [formError, setFormError] = useState('');
 
   const openReplyModal = (fb) => {
     setSelectedFeedback(fb);
-    setReplyText(fb.landlordReply || '');
+    // Ô trả lời để trống: câu trả lời cũ đã nằm trong lịch sử trao đổi, chép lại vào đây sẽ gửi trùng
+    setReplyText('');
+    setFormError('');
     setNewStatus(fb.status === 'PENDING' ? 'IN_PROGRESS' : fb.status);
   };
 
-  const handleReplySubmit = async (e) => {
+  // Dữ liệu cũ có lời phản hồi nhưng chưa có dòng trao đổi nào thì vẫn cho chủ trọ thấy
+  const history = !selectedFeedback
+    ? []
+    : selectedFeedback.replies?.length > 0
+      ? selectedFeedback.replies
+      : selectedFeedback.landlordReply
+        ? [{ id: 'cu', user: { role: 'LANDLORD' }, content: selectedFeedback.landlordReply, createdAt: null }]
+        : [];
+
+  const reply = replyText.trim();
+  const nothingToSend = !reply && selectedFeedback && newStatus === selectedFeedback.status;
+
+  const handleReplySubmit = (e) => {
     e.preventDefault();
-    setSubmitting(true);
-    try {
-      await api.put(`/feedbacks/${selectedFeedback.id}/reply`, {
-        landlordReply: replyText,
-        status: newStatus,
-      });
-      setSelectedFeedback(null);
-      toast.success('Đã gửi phản hồi cho người thuê.');
-      reload();
-    } catch (err) {
-      toast.error(getErrorMessage(err, 'Lỗi khi gửi phản hồi.'));
-    } finally {
-      setSubmitting(false);
-    }
+    if (nothingToSend) return;
+    setFormError('');
+    run(async () => {
+      try {
+        // Chỉ đổi trạng thái thì không cần gửi lời phản hồi
+        await api.put(`/feedbacks/${selectedFeedback.id}/reply`, {
+          ...(reply && { landlordReply: reply }),
+          status: newStatus,
+        });
+        setSelectedFeedback(null);
+        toast.success(reply ? 'Đã gửi phản hồi cho người thuê.' : 'Đã cập nhật trạng thái phản ánh.');
+        reload();
+      } catch (err) {
+        setFormError(getErrorMessage(err, 'Lỗi khi gửi phản hồi.'));
+      }
+    });
   };
 
   const categoryLabels = {
@@ -54,6 +75,8 @@ export default function Feedbacks() {
     BILLING: { label: 'Thắc mắc tiền trọ', color: '#2563eb', bg: '#dbeafe' },
     OTHER: { label: 'Khác', color: '#4b5563', bg: '#f3f4f6' },
   };
+
+  const visibleFeedbacks = statusFilter === 'ALL' ? feedbacks : feedbacks.filter((fb) => fb.status === statusFilter);
 
   if (loading) return <Loading label="Đang tải phản ánh..." />;
   if (error) return <ErrorState message={error} onRetry={reload} />;
@@ -67,17 +90,34 @@ export default function Feedbacks() {
         </p>
       </div>
 
+      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }} role="group" aria-label="Lọc phản ánh theo trạng thái">
+        {[
+          { id: 'ALL', label: 'Tất cả' },
+          ...Object.entries(STATUS_LABELS.feedback).map(([id, label]) => ({ id, label })),
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            aria-pressed={statusFilter === tab.id}
+            onClick={() => setStatusFilter(tab.id)}
+            className={`btn btn-sm ${statusFilter === tab.id ? 'btn-primary' : 'btn-secondary'}`}
+          >
+            {tab.label} ({tab.id === 'ALL' ? feedbacks.length : feedbacks.filter((fb) => fb.status === tab.id).length})
+          </button>
+        ))}
+      </div>
+
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(360px, 100%), 1fr))', gap: '20px' }}>
-        {feedbacks.length === 0 ? (
+        {visibleFeedbacks.length === 0 ? (
           <div className="card" style={{ gridColumn: '1 / -1' }}>
             <EmptyState
               icon={MessageSquareWarning}
-              title="Chưa có phản ánh nào"
-              message="Phản ánh từ người thuê sẽ hiện ở đây."
+              title={feedbacks.length === 0 ? 'Chưa có phản ánh nào' : 'Không có phản ánh ở trạng thái này'}
+              message={feedbacks.length === 0 ? 'Phản ánh từ người thuê sẽ hiện ở đây.' : 'Chọn trạng thái khác để xem.'}
             />
           </div>
         ) : (
-          feedbacks.map((fb) => {
+          visibleFeedbacks.map((fb) => {
             const cat = categoryLabels[fb.category] || categoryLabels.OTHER;
 
             return (
@@ -148,6 +188,7 @@ export default function Feedbacks() {
 
                 <div style={{ borderTop: '1px solid #f1f5f9', paddingTop: '12px', marginTop: '12px' }}>
                   <button
+                    type="button"
                     onClick={() => openReplyModal(fb)}
                     className="btn btn-primary btn-sm"
                     style={{ width: '100%' }}
@@ -174,40 +215,61 @@ export default function Feedbacks() {
               <div><strong>Phòng:</strong> {selectedFeedback.room?.roomCode} ({selectedFeedback.user?.fullName})</div>
               <div><strong>Vấn đề:</strong> {selectedFeedback.title}</div>
               <div style={{ marginTop: '4px', color: '#475569' }}>"{selectedFeedback.content}"</div>
+              <div style={{ marginTop: '4px', color: '#64748b' }}>
+                Trạng thái hiện tại: <StatusBadge type="feedback" status={selectedFeedback.status} />
+              </div>
             </div>
 
-            <form onSubmit={handleReplySubmit}>
-              <div className="form-group">
-                <label className="form-label">Cập nhật trạng thái xử lý *</label>
-                <select
-                  value={newStatus}
-                  onChange={(e) => setNewStatus(e.target.value)}
-                  className="form-select"
-                >
-                  <option value="IN_PROGRESS">Đang xử lý (đã tiếp nhận hoặc hẹn thợ)</option>
-                  <option value="RESOLVED">Đã giải quyết xong hoàn toàn</option>
-                  <option value="PENDING">Chờ xử lý</option>
-                </select>
+            {history.length > 0 && (
+              <div className="reply-history" aria-label="Các lần trao đổi trước">
+                <strong>Đã trao đổi ({history.length})</strong>
+                {history.map((rep) => (
+                  <p key={rep.id}>
+                    <span>
+                      {rep.user?.role === 'LANDLORD' ? 'Bạn' : selectedFeedback.user?.fullName || 'Khách'}
+                      {rep.createdAt ? `, ${formatDateTime(rep.createdAt)}` : ''}
+                    </span>
+                    {rep.content}
+                  </p>
+                ))}
               </div>
+            )}
 
-              <div className="form-group">
-                <label className="form-label">Nội dung phản hồi cho người thuê *</label>
+            <form onSubmit={handleReplySubmit}>
+              {formError && (
+                <Callout tone="danger" alert className="callout-spaced">
+                  {formError}
+                </Callout>
+              )}
+
+              <Field label="Trạng thái xử lý" required>
+                <select value={newStatus} onChange={(e) => setNewStatus(e.target.value)} className="form-select">
+                  <option value="PENDING">Chờ tiếp nhận</option>
+                  <option value="IN_PROGRESS">Đang xử lý (đã tiếp nhận hoặc hẹn thợ)</option>
+                  <option value="RESOLVED">Đã giải quyết xong</option>
+                </select>
+              </Field>
+
+              <Field label="Nội dung phản hồi cho người thuê" hint="Không bắt buộc. Để trống nếu chỉ muốn đổi trạng thái.">
                 <textarea
                   rows="3"
-                  required
                   placeholder="VD: Đã báo thợ sửa vào 14h chiều nay / Đã thay thiết bị mới..."
                   value={replyText}
                   onChange={(e) => setReplyText(e.target.value)}
                   className="form-textarea"
+                  maxLength={2000}
+                  data-autofocus
                 />
-              </div>
+              </Field>
+
+              {nothingToSend && <p className="field-hint">Hãy nhập phản hồi hoặc chọn trạng thái khác.</p>}
 
               <div className="modal-footer">
                 <button type="button" onClick={() => setSelectedFeedback(null)} className="btn btn-secondary" disabled={submitting}>
                   Hủy
                 </button>
-                <button type="submit" disabled={submitting} className="btn btn-primary">
-                  {submitting ? 'Đang gửi...' : 'Gửi Phản Hồi'}
+                <button type="submit" disabled={submitting || nothingToSend} className="btn btn-primary">
+                  {submitting ? 'Đang gửi...' : reply ? 'Gửi phản hồi' : 'Cập nhật trạng thái'}
                 </button>
               </div>
             </form>
