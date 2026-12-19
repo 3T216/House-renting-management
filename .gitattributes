@@ -1,0 +1,3 @@
+# Prisma tính tổng kiểm (checksum) của migration, nên tệp SQL luôn dùng LF trên mọi máy.
+server/prisma/migrations/**/*.sql text eol=lf
+server/prisma/migrations/migration_lock.toml text eol=lf
