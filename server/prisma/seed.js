@@ -339,6 +339,7 @@ async function main() {
       title: 'Thông báo bảo trì máy bơm nước',
       content: 'Chủ nhà sẽ tiến hành sục rửa bể nước ngầm và bảo dưỡng máy bơm vào 14h chiều Chủ nhật tuần này. Dự kiến mất nước từ 14h - 17h.',
       type: 'ANNOUNCEMENT',
+      source: 'MANUAL',
       createdAt: daysFromToday(-2),
     },
   });
@@ -364,6 +365,7 @@ async function main() {
         title: 'Nhắc nộp tiền phòng quá hạn',
         content: 'Hóa đơn phòng P301 đã quá hạn nộp. Bạn vui lòng thanh toán sớm để tránh phát sinh thêm phí.',
         type: 'ALERT',
+        source: 'MANUAL',
       },
       {
         senderId: tenant3.id,

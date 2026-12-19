@@ -168,6 +168,7 @@ model Notification {
   title      String
   content    String
   type       String             @default("ANNOUNCEMENT") // BILL | ANNOUNCEMENT | ALERT
+  source     String             @default("SYSTEM") // MANUAL (chu tro tu soan) | SYSTEM (he thong tu sinh khi co hoa don, hop dong...)
   createdAt  DateTime           @default(now())
 
   sender     User               @relation("SentNotifications", fields: [senderId], references: [id], onDelete: Cascade)

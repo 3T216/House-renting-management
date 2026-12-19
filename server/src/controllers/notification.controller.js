@@ -65,7 +65,20 @@ export const createNotification = async (req, res) => {
   }
 
   const notification = await prisma.notification.create({
-    data: { senderId: req.user.id, receiverId: receiverId ?? null, title, content, type },
+    data: { senderId: req.user.id, receiverId: receiverId ?? null, title, content, type, source: 'MANUAL' },
   });
   return res.status(201).json({ message: 'Gửi thông báo thành công!', notification });
+};
+
+// Thông báo chủ trọ tự soạn gần đây, kèm người nhận (receiver null là gửi cả khu).
+// Thông báo hệ thống tự sinh (hóa đơn, hợp đồng, bill...) có source SYSTEM nên không lẫn vào đây.
+export const getSentNotifications = async (req, res) => {
+  const { limit } = req.valid.query;
+  const notifications = await prisma.notification.findMany({
+    where: { senderId: req.user.id, source: 'MANUAL' },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    take: limit,
+    include: { receiver: { select: { id: true, fullName: true, email: true } } },
+  });
+  return res.json(notifications);
 };
