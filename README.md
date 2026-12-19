@@ -137,10 +137,8 @@ Chạy ở thư mục gốc.
 Nạp lại dữ liệu mẫu bằng tay (xóa hết, nạp lại), chạy từ thư mục gốc:
 
 ```bash
-npm --prefix server run db:seed -- --force
+npm run db:seed -- --force
 ```
-
-`npm run db:seed -- --force` từ thư mục gốc **không** chuyển được `--force`, nên không xóa gì và máy chủ bỏ qua bước nạp.
 
 Nếu `npm run setup` báo cơ sở dữ liệu cũ không có lịch sử migration (tạo từ bản trước bằng `db push`), chạy `npm run db:reset` để tạo lại.
 Trên Windows, tắt máy chủ đang chạy trước khi chạy `setup` hoặc `db:reset`.

@@ -252,7 +252,7 @@ Nội dung chính của blueprint:
 | `plan` | `free` | Đủ cho bản demo, không mất tiền |
 | `region` | `singapore` | Gần Việt Nam nhất. Không đổi được sau khi tạo ([Blueprint spec](https://render.com/docs/blueprint-spec)) |
 | `healthCheckPath` | `/api/health` | Render biết bản mới đã sống |
-| `autoDeploy` | `true` | Đẩy mã lên `main` là tự deploy lại. Tài liệu Render hiện ghi trường này là cũ (deprecated), thay bằng `autoDeployTrigger`. `[chưa kiểm]` Render còn nhận trường cũ hay không, xem mục 5.10 |
+| `autoDeployTrigger` | `commit` | Đẩy mã lên `main` là tự deploy lại ([Blueprint spec](https://render.com/docs/blueprint-spec)) |
 | `JWT_SECRET` | `generateValue: true` | Render sinh chuỗi ngẫu nhiên lần đầu, giữ cố định về sau |
 | `AUTO_SEED`, `DEMO_MODE` | `"true"` | Bản demo cho người xem: có dữ liệu sẵn và nút đăng nhập nhanh |
 
@@ -308,7 +308,7 @@ Cũng kiểm từ điện thoại dùng 4G, không dùng Wi-Fi nhà: để chắ
 ### 5.8 Cập nhật phiên bản và quay về bản cũ
 
 **Cập nhật.**
-`autoDeploy` bật, nên **đẩy mã lên nhánh `main` là Render tự dựng và deploy lại** ([tài liệu GitHub](https://render.com/docs/github)).
+`autoDeployTrigger` đặt là `commit`, nên **đẩy mã lên nhánh `main` là Render tự dựng và deploy lại** ([tài liệu GitHub](https://render.com/docs/github)).
 Quy trình:
 
 1. Làm xong tính năng trên nhánh riêng, mở pull request, chờ CI (mục 9) báo xanh.
@@ -396,7 +396,6 @@ Tài liệu Render không nói gói miễn phí có hỗ trợ runtime Docker ha
 | Không thấy kho trong danh sách ở bước **Connect** | Render chưa được phép đọc kho | Mở <https://github.com/apps/render/installations/new>, mục **Repository access** thêm kho vào (mục 5.3) |
 | Trang Blueprint hiện chi tiết lỗi thay cho danh sách tài nguyên | `render.yaml` sai cú pháp hoặc sai trường | Đọc chi tiết lỗi, sửa `render.yaml`, đẩy lại lên GitHub, tải lại trang |
 | Render đòi nhập thẻ | Có dịch vụ ở gói trả phí. Bỏ trống `plan` thì mặc định là gói trả phí | Kiểm `plan: free` ở mọi dịch vụ trong `render.yaml` |
-| Cảnh báo trường `autoDeploy` đã cũ `[chưa gặp]` | Tài liệu Render ghi `autoDeploy` đã bị thay bằng `autoDeployTrigger` | Nếu Render báo lỗi hoặc không tự deploy, đổi `autoDeploy: true` thành `autoDeployTrigger: commit` rồi đẩy lên |
 | Dựng lỗi ở `npm ci` hoặc một tầng của `Dockerfile` | Thiếu hoặc lệch `package-lock.json`, hoặc lỗi mạng khi tải thư viện | Đọc log dựng (**Deploys**). Xem job Docker ở GitHub Actions: nếu cũng đỏ thì lỗi ở mã, nếu xanh thì thử **Clear build cache & deploy** |
 | Deploy chạy lâu rồi bị hủy sau khoảng 15 phút | Health check `/api/health` không đạt | Mở **Logs**, tìm dòng `Không khởi động được máy chủ`. Dưới đây là hai nguyên nhân hay gặp |
 | Log: `Không khởi động được máy chủ: Thiếu JWT_SECRET ...` | Biến `JWT_SECRET` bị xóa hoặc trống | **Environment**, thêm `JWT_SECRET` là một chuỗi ngẫu nhiên dài (mục 2), **Save and deploy** |
@@ -653,7 +652,7 @@ Trước đây phải nạp dữ liệu mẫu rồi đổi mật khẩu, nay kh�
 Đẩy mã mới lên `main`: Render tự dựng lại (mục 5.8).
 Migration mới được áp tự động lúc khởi động, dữ liệu cũ giữ nguyên (khi có ổ đĩa).
 Migration đã áp không được sửa lại.
-Muốn đổi cấu trúc thì thêm migration mới (`npm --prefix server run db:migrate -- --name ten-migration` ở máy dev).
+Muốn đổi cấu trúc thì thêm migration mới (`npm run db:migrate -- --name ten-migration` ở máy dev).
 
 **Xem log.**
 Máy chủ ghi log ra đầu ra chuẩn.
@@ -715,7 +714,7 @@ Trang tài liệu và giá của Render đổi thường xuyên: khi làm thật
 | Trang | Điều lấy |
 |---|---|
 | [Deploy for Free](https://render.com/docs/free) | Ngủ sau 15 phút không có truy cập, bật lại khoảng 1 phút. 750 giờ miễn phí mỗi tháng mỗi workspace, không cộng dồn, hết thì tạm ngưng. Không ổ đĩa, không Shell hay SSH, không mở rộng quá một bản. Render có thể khởi động lại bất kỳ lúc nào |
-| [Blueprint spec](https://render.com/docs/blueprint-spec) | Trường `runtime`, `plan` (`free` hợp lệ), `region` (không đổi được sau khi tạo), `healthCheckPath`, `disk`. `autoDeploy` đã cũ, thay bằng `autoDeployTrigger`. Bỏ trống `plan` thì mặc định `0.5c-512mb`. `preDeployCommand` chỉ gói trả phí. `generateValue: true` sinh giá trị ngẫu nhiên |
+| [Blueprint spec](https://render.com/docs/blueprint-spec) | Trường `runtime`, `plan` (`free` hợp lệ), `region` (không đổi được sau khi tạo), `healthCheckPath`, `disk`. `autoDeployTrigger: commit` thay cho `autoDeploy: true` đã cũ. Bỏ trống `plan` thì mặc định `0.5c-512mb`. `preDeployCommand` chỉ gói trả phí. `generateValue: true` sinh giá trị ngẫu nhiên |
 | [Blueprint, hạ tầng bằng mã](https://render.com/docs/infrastructure-as-code) | Các bước **New, Blueprint**, **Connect**, tên và nhánh, **Blueprint Path**, **Deploy Blueprint**. Auto Sync mặc định bật, **Manual sync** |
 | [Nối GitHub](https://render.com/docs/github) | Thêm thông tin xác thực Git ở **Account Settings**. Cài Render GitHub App ở `github.com/apps/render/installations/new`, mục **Repository access**. Đẩy lên nhánh đã nối thì tự deploy lại |
 | [Your first Render deploy](https://render.com/docs/your-first-deploy) | Các bước tạo dịch vụ web gói Free, trạng thái **Live**. "No payment is required" cho hướng dẫn dùng tài nguyên miễn phí |
@@ -731,12 +730,12 @@ Trang tài liệu và giá của Render đổi thường xuyên: khi làm thật
 | [Bảng giá](https://render.com/pricing) | Gói `0.5c-512mb` 7 USD mỗi tháng. Ổ đĩa 0,25 USD mỗi GB mỗi tháng |
 | [Docker](https://render.com/docs/docker) | Dựng từ `Dockerfile` trong kho bằng BuildKit, có bộ đệm tầng. **Không nói** gói miễn phí có hỗ trợ Docker hay không, và không nhắc `HEALTHCHECK` trong `Dockerfile` |
 
-Những điều tài liệu **không** nói rõ, nên chưa chắc: Render có còn nhận trường `autoDeploy` cũ hay không, Blueprint đồng bộ có ghi đè biến sửa ở Dashboard không, rollback có dùng được cho gói miễn phí không, Shell của Render mở ở thư mục nào và có sẵn biến môi trường của dịch vụ không.
+Những điều tài liệu **không** nói rõ, nên chưa chắc: Blueprint đồng bộ có ghi đè biến sửa ở Dashboard không, rollback có dùng được cho gói miễn phí không, Shell của Render mở ở thư mục nào và có sẵn biến môi trường của dịch vụ không.
 
 ## 13. Đã kiểm chứng gì, chưa kiểm chứng gì
 
-Mốc đo: 19/12/2026, máy Windows 11, Node 22.23.1, npm 10.9.8, mã chạy ở commit `3c297fe` (các commit sau đó chỉ sửa tài liệu).
-Không dùng Docker trên máy này vì kho ảnh của Docker Desktop nằm ở ổ C, mà việc này được dặn không ghi ổ C.
+Mốc đo: 19/12/2026, máy Windows 11, Node 22.23.1, npm 10.9.8, mã chạy ở commit `3c297fe` (sau đó có thêm vài bản sửa giao diện, đã bấm thử riêng trên trình duyệt).
+Không dùng Docker trên máy này.
 
 | Hạng mục | Kết quả | Cách đo |
 |---|---|---|
@@ -755,4 +754,3 @@ Không dùng Docker trên máy này vì kho ảnh của Docker Desktop nằm ở
 | Container chạy `root` ghi được vào ổ đĩa Render | `[CHƯA ĐO]` | Lập luận từ tài liệu, chưa thử |
 | `create-landlord`, `VACUUM INTO`, `tar`, `cp` trong Shell của Render | `[CHƯA ĐO]` | Cần dịch vụ trả phí có Shell |
 | Khôi phục ảnh ổ đĩa của Render | `[CHƯA ĐO]` | Chưa có tài khoản |
-| Trường `autoDeploy` của `render.yaml` còn được Render nhận | `[CHƯA ĐO]` | Tài liệu ghi trường này đã cũ, thay bằng `autoDeployTrigger` |
