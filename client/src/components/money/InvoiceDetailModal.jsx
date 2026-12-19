@@ -291,7 +291,7 @@ export default function InvoiceDetailModal({ invoiceId, onClose, onChanged, onRe
                     id="edit-other"
                     type="number"
                     min="0"
-                    step="1000"
+                    step="1"
                     value={edit.otherCharge}
                     onChange={(e) => setEdit({ ...edit, otherCharge: e.target.value })}
                     className="form-input"

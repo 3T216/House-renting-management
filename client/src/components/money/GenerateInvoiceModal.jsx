@@ -156,7 +156,7 @@ export default function GenerateInvoiceModal({ rooms, initial, onClose, onCreate
               id="gen-room-charge"
               type="number"
               min="0"
-              step="1000"
+              step="1"
               value={roomCharge}
               onChange={(e) => setRoomCharge(e.target.value)}
               className="form-input"
@@ -169,7 +169,7 @@ export default function GenerateInvoiceModal({ rooms, initial, onClose, onCreate
               id="gen-other"
               type="number"
               min="0"
-              step="1000"
+              step="1"
               value={otherCharge}
               onChange={(e) => setOtherCharge(e.target.value)}
               className="form-input"

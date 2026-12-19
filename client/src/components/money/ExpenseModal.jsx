@@ -81,7 +81,7 @@ export default function ExpenseModal({ expense, rooms, onClose, onSaved }) {
               type="number"
               required
               min="1"
-              step="1000"
+              step="1"
               inputMode="numeric"
               className="form-input"
               value={form.amount}
