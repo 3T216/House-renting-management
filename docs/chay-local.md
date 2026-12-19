@@ -68,7 +68,8 @@ sudo apt install git openssl
 ```
 
 Bản Node trong kho `apt` của nhiều bản Linux **cũ hơn 20**, nên cài Node bằng `nvm`.
-Lệnh cài `nvm` mới nhất ghi ở <https://github.com/nvm-sh/nvm>. Cài xong, mở lại Terminal rồi:
+Lệnh cài `nvm` mới nhất ghi ở <https://github.com/nvm-sh/nvm>.
+Cài xong, mở lại Terminal rồi:
 
 ```bash
 nvm install 22
@@ -251,7 +252,8 @@ sequenceDiagram
 
 Điểm cần nhớ:
 
-- Giao diện **không bao giờ** gọi thẳng cổng 5000. Nó chỉ gọi đường dẫn tương đối `/api/...` trên chính địa chỉ đang mở.
+- Giao diện **không bao giờ** gọi thẳng cổng 5000.
+  Nó chỉ gọi đường dẫn tương đối `/api/...` trên chính địa chỉ đang mở.
   Khi dev, Vite chuyển tiếp sang cổng 5000 (khai ở `client/vite.config.js`).
   Khi chạy production, Express phục vụ luôn cả giao diện lẫn `/api`, nên chỉ có một cổng.
 - Quyền được kiểm ở **máy chủ**, không chỉ ẩn nút trên giao diện.
@@ -286,7 +288,8 @@ Lệnh chỉ có trong thư mục `server`, gọi từ gốc bằng `npm --prefi
 | `npm --prefix server run db:deploy` | Chỉ áp các migration chưa áp (`prisma migrate deploy`), không hỏi gì, không xóa gì |
 | `npm --prefix server run db:generate` | Sinh lại Prisma Client |
 
-Ghi chú về tham số: ở thư mục gốc, `npm run db:seed -- --force` và `npm run db:migrate -- --name ten` **không chuyển được tham số** xuống lệnh bên dưới (npm nuốt chúng, riêng `--force` còn in `npm warn using --force Recommended protections disabled.` và máy chủ bỏ qua).
+Ghi chú về tham số: ở thư mục gốc, `npm run db:seed -- --force`, `npm run db:migrate -- --name ten` và `npm run db:studio -- --port 5455` **không chuyển được tham số** xuống lệnh bên dưới, vì lệnh ngoài gọi `npm --prefix server run ...` mà không có dấu `--` ở cuối.
+Npm nuốt tham số: `--force` in `npm warn using --force Recommended protections disabled.` và việc nạp mẫu bị bỏ qua, còn `--help` hiện trợ giúp của npm thay vì của Prisma.
 Cách đúng là đi thẳng vào `server`:
 
 ```bash
@@ -321,7 +324,7 @@ Dòng bắt đầu bằng `#` là chú thích.
 | `BANK_ID`, `BANK_NAME` | `"MB"`, `"MB Bank"` | Ngân hàng nhận tiền, dùng để sinh mã QR |
 | `BANK_ACCOUNT_NO`, `BANK_ACCOUNT_NAME` | số tài khoản mẫu | Tài khoản nhận tiền, nhớ đổi thành của bạn |
 
-Sáu dòng giá và ngân hàng cuối **chỉ có tác dụng đúng một lần**: lúc bảng Cài đặt còn trống (khi nạp dữ liệu mẫu hoặc khi dùng lần đầu).
+Các dòng giá và ngân hàng ở cuối bảng (từ `ELECTRICITY_RATE` đến `BANK_ACCOUNT_NAME`) **chỉ có tác dụng đúng một lần**: lúc bảng Cài đặt còn trống (khi nạp dữ liệu mẫu hoặc khi dùng lần đầu).
 Sau đó muốn đổi thì vào trang **Cài đặt** trong ứng dụng, sửa trong `.env` không còn ảnh hưởng.
 
 Còn ba biến không có trong `.env.example`, ít khi cần:
@@ -383,11 +386,11 @@ Chỉ có một cổng, không cần `--host`, vì Express nghe trên mọi card
 
 Nếu điện thoại không vào được:
 
-- Windows hiện hộp hỏi cho phép **Node.js** truy cập mạng lần đầu: chọn cả mạng riêng tư.
+- Windows hiện hộp hỏi cho phép **Node.js** truy cập mạng lần đầu: chọn cả mạng riêng tư `[chưa gặp trên máy kiểm]`.
   Lỡ bấm hủy thì vào Windows Security, Firewall & network protection, Allow an app through firewall, bật Node.js.
-- Wi-Fi đang đặt là mạng **Public** thì Windows chặn kết nối vào.
+- Wi-Fi đang đặt là mạng **Public** thì Windows chặn kết nối vào `[chưa gặp trên máy kiểm]`.
   Đổi sang mạng Private trong Settings, Network & internet, Wi-Fi.
-- Một số router, Wi-Fi công cộng bật "cách ly thiết bị" (AP isolation) nên điện thoại không thấy máy tính.
+- Một số router, Wi-Fi công cộng bật "cách ly thiết bị" (AP isolation) nên điện thoại không thấy máy tính `[chưa gặp trên máy kiểm]`.
   Thử bằng Wi-Fi nhà bạn hoặc điểm phát Wi-Fi từ chính điện thoại.
 - Mã QR thanh toán được tải từ Internet (`img.vietqr.io`), nên điện thoại cần có mạng ngoài mới thấy mã.
 
@@ -418,7 +421,7 @@ Giải thích:
   Muốn chỉ áp migration thì `npm --prefix server run db:deploy`.
 - Thấy gì là đúng ở bước 4: phần `4/5` liệt kê đúng những migration mới, ví dụ `Applying migration 20261219140000_invoice_stayed_days`.
   Không có migration mới thì in `No pending migrations to apply.`
-- **Đừng dùng `npm run db:migrate` để cập nhật.** Lệnh đó dành cho người tạo migration mới và có thể hỏi xóa cả cơ sở dữ liệu.
+- **Đừng dùng `npm run db:migrate` để cập nhật.** Lệnh đó dành cho người tạo migration mới và có thể hỏi xóa cả cơ sở dữ liệu `[chưa thử]`.
 
 Nếu `git pull` báo:
 
@@ -439,7 +442,7 @@ git pull
 
 `npm run db:reset` chỉ dùng trong hai trường hợp:
 
-1. `npm run setup` dừng với thông báo Cơ sở dữ liệu cũ được tạo bằng "db push" nên chưa có lịch sử migration.
+1. `npm run setup` dừng với thông báo `Cơ sở dữ liệu cũ được tạo bằng "db push" nên chưa có lịch sử migration`.
    Đây là cơ sở dữ liệu tạo từ bản rất cũ.
 2. Bạn muốn **làm lại từ đầu**, hoặc dữ liệu mẫu bị bạn nghịch hỏng.
    Ngày tháng của dữ liệu mẫu tính theo ngày chạy, nên trước buổi demo cũng chạy lại cho hóa đơn "mới".
@@ -602,7 +605,8 @@ Docker đã được dựng và chạy thử tự động trên GitHub Actions (
 
 ## 13. Sự cố thường gặp
 
-Các thông báo trong cột trái là **kết quả thật** lấy được khi cố tình gây lỗi, trừ những dòng có ghi `[chưa tái hiện]`.
+Thông báo của máy chủ, Prisma, Vite, npm, PowerShell trong cột trái là **kết quả thật** lấy được khi cố tình gây lỗi trên máy kiểm.
+Dòng có ghi `[chưa tái hiện]` thì lấy từ mã nguồn hoặc suy luận, chưa gặp trên máy kiểm.
 
 | Thấy gì | Nguyên nhân | Cách xử lý |
 |---|---|---|
@@ -616,10 +620,10 @@ Các thông báo trong cột trái là **kết quả thật** lấy được khi
 | Windows: `EBUSY: resource busy or locked, unlink '...dev.db'` khi `db:reset` | Máy chủ hoặc Prisma Studio đang mở tệp dữ liệu | Tắt chúng rồi chạy lại. Dữ liệu chưa bị xóa gì |
 | `Cơ sở dữ liệu cũ được tạo bằng "db push" nên chưa có lịch sử migration` khi `setup` | Cơ sở dữ liệu tạo từ bản rất cũ | Không cần giữ dữ liệu cũ thì `npm run db:reset` |
 | `git pull` báo `Your local changes to the following files would be overwritten by merge: ... package-lock.json` | `npm install` đã ghi lại tệp khóa | Mục 8: `git restore` ba tệp `package-lock.json` rồi `git pull` lại |
-| Đăng nhập báo vượt số lần thử (mã 429) | Sai mật khẩu quá 10 lần trong 15 phút với cùng một email | Chờ 15 phút, hoặc tắt bật máy chủ (bộ đếm nằm trong bộ nhớ nên về 0) |
-| Trang mở được nhưng mọi thứ báo lỗi, không đăng nhập được | Máy chủ chưa chạy hoặc đã chết | Nhìn cửa sổ `npm run dev` có dòng `[0] Máy chủ đang chạy tại ...` không. Mở <http://localhost:5000/api/health> thử |
-| Mã QR không hiện, có dòng `Không tải được ảnh mã QR (có thể do mất mạng)` | Ảnh QR tải từ `img.vietqr.io`, cần Internet | Kiểm tra mạng. Hóa đơn vẫn có thông tin chuyển khoản bên cạnh để gõ tay |
-| Mã QR không hiện, có dòng `Chủ trọ chưa cài tài khoản ngân hàng nhận tiền` | Trang **Cài đặt** chưa điền tài khoản ngân hàng | Vào **Cài đặt** bằng tài khoản chủ trọ, điền ngân hàng và số tài khoản |
+| Đăng nhập báo vượt số lần thử (mã 429) `[chưa tái hiện, có test tự động]` | Sai mật khẩu quá 10 lần trong 15 phút với cùng một email | Chờ 15 phút, hoặc tắt bật máy chủ (bộ đếm nằm trong bộ nhớ nên về 0) |
+| Trang mở được nhưng mọi thứ báo lỗi, không đăng nhập được `[chưa tái hiện]` | Máy chủ chưa chạy hoặc đã chết | Nhìn cửa sổ `npm run dev` có dòng `[0] Máy chủ đang chạy tại ...` không. Mở <http://localhost:5000/api/health> thử |
+| Mã QR không hiện, có dòng `Không tải được ảnh mã QR (có thể do mất mạng)` `[chưa tái hiện, đọc từ mã]` | Ảnh QR tải từ `img.vietqr.io`, cần Internet | Kiểm tra mạng. Hóa đơn vẫn có thông tin chuyển khoản bên cạnh để gõ tay |
+| Mã QR không hiện, có dòng `Chủ trọ chưa cài tài khoản ngân hàng nhận tiền` `[chưa tái hiện, đọc từ mã]` | Trang **Cài đặt** chưa điền tài khoản ngân hàng | Vào **Cài đặt** bằng tài khoản chủ trọ, điền ngân hàng và số tài khoản |
 | Quên mật khẩu **chủ trọ** | | `npm run create-landlord -- --reset-password`: in ra mật khẩu mới ngẫu nhiên, **chỉ hiện một lần** (bên dưới bảng) |
 | Quên mật khẩu **khách thuê** | | Chủ trọ vào **Khách thuê**, bấm nút đặt lại mật khẩu ở dòng của khách |
 | Muốn mọi thứ về như mới cài | | `npm run db:reset` (xóa hết dữ liệu, xem mục 8) |
@@ -644,7 +648,7 @@ tasklist /FI "PID eq 12345"
 taskkill /PID 12345
 ```
 
-Nếu `taskkill` báo chỉ tắt được bằng `/F` thì đúng là tiến trình còn chạy, thêm `/F` sau khi đã chắc chắn.
+Nếu `taskkill` báo `can only be terminated forcefully (with /F option)`, thêm `/F` sau khi đã chắc đó là tiến trình của bạn.
 
 macOS và Linux:
 
@@ -723,8 +727,7 @@ Mốc kiểm: 19/12/2026, máy Windows 11, Node 22.23.1, npm 10.9.8, Git 2.52.0,
 - `db:reset` (khi máy chủ đang chạy thì dừng ở `EBUSY`, cơ sở dữ liệu còn nguyên), `db:seed` với và không có `--force`.
 - Prisma Studio (cổng thử 5455).
 - `create-landlord` trên cơ sở dữ liệu trống: tạo, đặt lại mật khẩu, mật khẩu quá ngắn, chủ trọ đã tồn tại; từ bash, PowerShell, cmd; tên có dấu giữ nguyên.
-- Các thông báo lỗi trong bảng sự cố đánh dấu là kết quả thật.
-- Mọi tiến trình đã bật đều tắt theo đúng PID đã ghi, cổng kiểm lại là trống.
+- Các thông báo lỗi trong bảng sự cố không đánh dấu `[chưa tái hiện]`.
 
 **Chưa thử trên máy đó:**
 
