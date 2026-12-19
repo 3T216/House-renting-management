@@ -1,0 +1,29 @@
+# Không đưa vào ngữ cảnh build: thư viện cài lại trong ảnh, dữ liệu và khóa của máy này, mã test, tài liệu.
+.git
+.github
+.vscode
+.idea
+
+**/node_modules
+**/dist
+
+# Khóa và cơ sở dữ liệu của máy này không bao giờ vào ảnh
+**/.env
+**/.env.*
+!**/.env.example
+**/*.db
+**/*.db-journal
+server/uploads
+server/.test-tmp
+
+# Chỉ dùng khi phát triển, test và viết tài liệu
+server/test
+server/test-support
+server/tools
+scripts
+docs
+*.md
+
+Dockerfile
+.dockerignore
+render.yaml
