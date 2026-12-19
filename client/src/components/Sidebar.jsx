@@ -10,6 +10,10 @@ import {
   LogOut,
   Building2,
   User,
+  Users,
+  Wallet,
+  Megaphone,
+  Settings,
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -35,10 +39,14 @@ export default function Sidebar({ open = false, onClose }) {
   const landlordLinks = [
     { to: '/landlord/dashboard', label: 'Tổng quan Dashboard', icon: LayoutDashboard },
     { to: '/landlord/rooms', label: 'Sơ đồ phòng', icon: Home },
+    { to: '/landlord/tenants', label: 'Khách thuê', icon: Users },
     { to: '/landlord/contracts', label: 'Hợp đồng thuê', icon: FileText },
     { to: '/landlord/utilities', label: 'Ghi số điện nước', icon: Zap },
     { to: '/landlord/invoices', label: 'Hóa đơn tiền phòng', icon: Receipt },
+    { to: '/landlord/expenses', label: 'Chi phí vận hành', icon: Wallet },
     { to: '/landlord/feedbacks', label: 'Xử lý phản ánh', icon: MessageSquareWarning },
+    { to: '/landlord/announcements', label: 'Thông báo khu trọ', icon: Megaphone },
+    { to: '/landlord/settings', label: 'Cài đặt', icon: Settings },
     { to: '/profile', label: 'Thông tin cá nhân', icon: User },
   ];
 
