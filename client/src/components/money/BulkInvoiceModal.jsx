@@ -159,6 +159,7 @@ export default function BulkInvoiceModal({ onClose, onDone }) {
                   {ok ? (
                     <>
                       <CheckCircle2 size={14} /> Sẽ lập hóa đơn
+                      {row.stayedDays < row.daysInMonth ? ` (${row.stayedDays}/${row.daysInMonth} ngày)` : ''}
                     </>
                   ) : (
                     <>

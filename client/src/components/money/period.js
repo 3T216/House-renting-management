@@ -23,3 +23,9 @@ export function defaultDueDateFor(month, year) {
   const nextYear = month === 12 ? year + 1 : year;
   return `${nextYear}-${String(nextMonth).padStart(2, '0')}-05`;
 }
+
+export const daysInMonth = (month, year) => new Date(year, month, 0).getDate();
+
+// Xem trước tiền phòng theo số ngày ở, cùng cách làm tròn tới nghìn đồng với máy chủ (services/billing.js).
+export const proratedRent = (monthlyRent, days, total) =>
+  days === total ? monthlyRent : Math.round((monthlyRent * days) / total / 1000) * 1000;

@@ -81,6 +81,7 @@ erDiagram
         int month
         int year
         float roomCharge
+        int stayedDays
         float electricityUsage
         float electricityRate
         float electricityCharge
@@ -200,6 +201,7 @@ Mỗi phòng mỗi tháng đúng một dòng: `@@unique([roomId, month, year])`.
 Mỗi hợp đồng mỗi tháng đúng một hóa đơn: `@@unique([contractId, month, year])`. Hủy rồi lập lại thì dùng lại chính dòng đó.
 
 - Các khoản: `roomCharge` (tiền phòng), `electricityCharge`, `waterCharge`, `internetCharge`, `trashCharge`, `otherCharge` (phí khác). `totalAmount` là tổng sáu khoản.
+- `stayedDays`: số ngày ở khi tiền phòng được chia theo ngày. Để trống khi tính đủ tháng hoặc chủ trọ nhập tay tiền phòng.
 - **Chụp lại lúc lập**: `electricityUsage`, `waterUsage` (số tiêu thụ) và `electricityRate`, `waterRate` (đơn giá). Sau này đổi đơn giá ở trang Cài đặt thì hóa đơn cũ không bị đổi.
 - `status`: `UNPAID` (chưa trả), `PENDING_APPROVAL` (khách đã nộp bill, chờ duyệt), `PAID` (đã trả), `OVERDUE` (quá hạn), `CANCELLED` (đã hủy). Sơ đồ chuyển trạng thái ở [nghiep-vu.md](nghiep-vu.md).
 - `paymentMethod`: `CASH` (tiền mặt), `BANK_TRANSFER`, `QR`, `DEPOSIT` (trừ vào cọc khi trả phòng). Để trống khi chưa trả.
@@ -244,6 +246,7 @@ Khoản chi của chủ trọ (sửa chữa, điện nước chung, lương, thu
 | `20261219000000_init` | Tám bảng ban đầu: người dùng, phòng, hợp đồng, điện nước, hóa đơn, phản ánh, trả lời phản ánh, thông báo |
 | `20261219010000_business_rules_schema` | Thêm `ContractOccupant`, `NotificationRead`, `Setting`, `Expense`; thêm cột quyết toán cho hợp đồng, cột chụp số tiêu thụ và đơn giá cho hóa đơn; ràng buộc duy nhất cho hóa đơn và điện nước; bỏ cột `Notification.isRead` (đã đọc lưu riêng từng người) |
 | `20261219120000_notification_source` | Thêm cột `Notification.source` (`MANUAL` hoặc `SYSTEM`, mặc định `SYSTEM`) |
+| `20261219140000_invoice_stayed_days` | Thêm cột `Invoice.stayedDays` để lưu số ngày ở khi tiền phòng tính theo ngày |
 
 Các lệnh liên quan (chạy ở thư mục gốc):
 
