@@ -1,53 +1,64 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { Plus, FileText, CheckCircle2, XCircle, AlertCircle, Calendar, User, DollarSign, X, ArrowUpDown, ArrowUp, ArrowDown, Search } from 'lucide-react';
+import React, { useState, useMemo } from 'react';
+import { Plus, FileText, ArrowUpDown, ArrowUp, ArrowDown, Search } from 'lucide-react';
 import api from '../../services/api';
+import useLoad from '../../hooks/useLoad';
+import { useToast } from '../../components/Toast';
+import { useConfirm } from '../../components/ConfirmDialog';
+import Modal from '../../components/Modal';
+import StatusBadge from '../../components/StatusBadge';
+import Loading from '../../components/Loading';
+import ErrorState from '../../components/ErrorState';
+import EmptyState from '../../components/EmptyState';
+import { formatMoney, formatDate, toInputDate, addMonthsToInputDate } from '../../utils/format';
+import { getErrorMessage } from '../../utils/error';
+
+const STATUS_ORDER = { ACTIVE: 0, EXPIRED: 1, TERMINATED: 2 };
+
+const newFormData = () => ({
+  roomId: '',
+  tenantId: '',
+  startDate: toInputDate(),
+  endDate: addMonthsToInputDate(12),
+  depositAmount: 3500000,
+  monthlyRent: 3500000,
+});
 
 export default function Contracts() {
-  const [contracts, setContracts] = useState([]);
-  const [rooms, setRooms] = useState([]);
-  const [tenants, setTenants] = useState([]);
+  const toast = useToast();
+  const confirm = useConfirm();
+  const { data, loading, error, reload } = useLoad(async () => {
+    const [cRes, rRes] = await Promise.all([
+      api.get('/contracts'),
+      api.get('/rooms?status=VACANT'),
+    ]);
+
+    // Lấy danh sách người thuê bằng cách trích từ các hợp đồng đã có
+    const tenants = [];
+    const seen = new Set();
+    cRes.data.forEach((c) => {
+      if (c.tenant && !seen.has(c.tenant.id)) {
+        seen.add(c.tenant.id);
+        tenants.push(c.tenant);
+      }
+    });
+    return { contracts: cRes.data, rooms: rRes.data, tenants };
+  });
+  const contracts = data?.contracts || [];
+  const rooms = data?.rooms || [];
+  const tenants = data?.tenants || [];
+
   const [showModal, setShowModal] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [sortBy, setSortBy] = useState('roomCode');
   const [sortOrder, setSortOrder] = useState('asc');
-  const [formData, setFormData] = useState({
-    roomId: '',
-    tenantId: '',
-    startDate: new Date().toISOString().split('T')[0],
-    endDate: new Date(new Date().setFullYear(new Date().getFullYear() + 1)).toISOString().split('T')[0],
-    depositAmount: 3500000,
-    monthlyRent: 3500000,
-  });
+  const [formData, setFormData] = useState(newFormData);
 
-  const fetchData = async () => {
-    try {
-      const [cRes, rRes] = await Promise.all([
-        api.get('/contracts'),
-        api.get('/rooms?status=VACANT'),
-      ]);
-      setContracts(cRes.data);
-      setRooms(rRes.data);
-
-      // Lấy danh sách người thuê bằng cách trích từ contracts hoặc profile
-      // Lấy danh sách tenant từ contracts hoặc fetch
-      const uniqueTenants = [];
-      const seen = new Set();
-      cRes.data.forEach((c) => {
-        if (c.tenant && !seen.has(c.tenant.id)) {
-          seen.add(c.tenant.id);
-          uniqueTenants.push(c.tenant);
-        }
-      });
-      setTenants(uniqueTenants);
-    } catch (err) {
-      console.error(err);
-    }
+  const openModal = () => {
+    setFormData(newFormData());
+    setShowModal(true);
   };
-
-  useEffect(() => {
-    fetchData();
-  }, []);
 
   const handleRoomChange = (e) => {
     const roomId = e.target.value;
@@ -62,23 +73,33 @@ export default function Contracts() {
 
   const handleCreate = async (e) => {
     e.preventDefault();
+    setSaving(true);
     try {
       await api.post('/contracts', formData);
+      toast.success('Đã lập hợp đồng thuê phòng.');
       setShowModal(false);
-      fetchData();
+      reload();
     } catch (err) {
-      alert(err.response?.data?.message || 'Lỗi khi tạo hợp đồng.');
+      toast.error(getErrorMessage(err, 'Lỗi khi tạo hợp đồng.'));
+    } finally {
+      setSaving(false);
     }
   };
 
   const handleTerminate = async (id, roomCode) => {
-    if (window.confirm(`Bạn có chắc chắn muốn thanh lý và kết thúc hợp đồng thuê của phòng ${roomCode}?`)) {
-      try {
-        await api.put(`/contracts/${id}/terminate`);
-        fetchData();
-      } catch (err) {
-        alert(err.response?.data?.message || 'Lỗi khi kết thúc hợp đồng.');
-      }
+    const ok = await confirm({
+      title: 'Trả phòng & thanh lý hợp đồng',
+      message: `Bạn có chắc chắn muốn thanh lý và kết thúc hợp đồng thuê của phòng ${roomCode}?`,
+      confirmText: 'Thanh lý hợp đồng',
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      await api.put(`/contracts/${id}/terminate`);
+      toast.success(`Đã kết thúc hợp đồng phòng ${roomCode}.`);
+      reload();
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Lỗi khi kết thúc hợp đồng.'));
     }
   };
 
@@ -95,6 +116,15 @@ export default function Contracts() {
     if (sortBy !== field) return <ArrowUpDown size={13} style={{ opacity: 0.4 }} />;
     return sortOrder === 'asc' ? <ArrowUp size={13} color="#4f46e5" /> : <ArrowDown size={13} color="#4f46e5" />;
   };
+
+  // Gọi như hàm (không dùng làm component) để nút không bị dựng lại, mất focus sau mỗi lần sắp xếp.
+  const sortHeader = (field, label) => (
+    <th aria-sort={sortBy === field ? (sortOrder === 'asc' ? 'ascending' : 'descending') : 'none'}>
+      <button type="button" className="th-sort" onClick={() => handleSort(field)}>
+        {label} {renderSortIcon(field)}
+      </button>
+    </th>
+  );
 
   const sortedContracts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -142,8 +172,8 @@ export default function Contracts() {
           valB = Number(b.monthlyRent) || 0;
           break;
         case 'status':
-          valA = a.status === 'ACTIVE' ? 0 : 1;
-          valB = b.status === 'ACTIVE' ? 0 : 1;
+          valA = STATUS_ORDER[a.status] ?? 9;
+          valB = STATUS_ORDER[b.status] ?? 9;
           break;
         default:
           return 0;
@@ -152,6 +182,9 @@ export default function Contracts() {
       return sortOrder === 'asc' ? valA - valB : valB - valA;
     });
   }, [contracts, searchQuery, statusFilter, sortBy, sortOrder]);
+
+  if (loading) return <Loading label="Đang tải danh sách hợp đồng..." />;
+  if (error) return <ErrorState message={error} onRetry={reload} />;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
@@ -162,7 +195,7 @@ export default function Contracts() {
             Theo dõi thời hạn thuê phòng, tiền đặt cọc và thanh lý hợp đồng
           </p>
         </div>
-        <button onClick={() => setShowModal(true)} className="btn btn-primary">
+        <button onClick={openModal} className="btn btn-primary">
           <Plus size={18} /> Lập Hợp Đồng Mới
         </button>
       </div>
@@ -190,6 +223,7 @@ export default function Contracts() {
             className="form-input"
             style={{ paddingLeft: '34px', paddingTop: '7px', paddingBottom: '7px', fontSize: '13px' }}
             placeholder="Tìm theo mã phòng, tên, SĐT..."
+            aria-label="Tìm hợp đồng"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
@@ -201,9 +235,11 @@ export default function Contracts() {
             style={{ width: 'auto', padding: '7px 12px', fontSize: '13px' }}
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
+            aria-label="Lọc theo trạng thái"
           >
             <option value="ALL">Tất cả trạng thái</option>
             <option value="ACTIVE">Đang hiệu lực</option>
+            <option value="EXPIRED">Hết hạn</option>
             <option value="TERMINATED">Đã kết thúc</option>
           </select>
 
@@ -212,6 +248,7 @@ export default function Contracts() {
             style={{ width: 'auto', padding: '7px 12px', fontSize: '13px' }}
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value)}
+            aria-label="Sắp xếp theo"
           >
             <option value="roomCode">Sắp xếp: Mã phòng</option>
             <option value="tenantName">Sắp xếp: Người thuê</option>
@@ -240,45 +277,26 @@ export default function Contracts() {
           <table className="data-table">
             <thead>
               <tr>
-                <th onClick={() => handleSort('roomCode')} style={{ cursor: 'pointer', userSelect: 'none' }}>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                    Mã phòng {renderSortIcon('roomCode')}
-                  </span>
-                </th>
-                <th onClick={() => handleSort('tenantName')} style={{ cursor: 'pointer', userSelect: 'none' }}>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                    Người thuê {renderSortIcon('tenantName')}
-                  </span>
-                </th>
+                {sortHeader('roomCode', 'Mã phòng')}
+                {sortHeader('tenantName', 'Người thuê')}
                 <th>Số điện thoại</th>
-                <th onClick={() => handleSort('endDate')} style={{ cursor: 'pointer', userSelect: 'none' }}>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                    Thời hạn hợp đồng {renderSortIcon('endDate')}
-                  </span>
-                </th>
-                <th onClick={() => handleSort('depositAmount')} style={{ cursor: 'pointer', userSelect: 'none' }}>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                    Tiền cọc {renderSortIcon('depositAmount')}
-                  </span>
-                </th>
-                <th onClick={() => handleSort('monthlyRent')} style={{ cursor: 'pointer', userSelect: 'none' }}>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                    Giá thuê/tháng {renderSortIcon('monthlyRent')}
-                  </span>
-                </th>
-                <th onClick={() => handleSort('status')} style={{ cursor: 'pointer', userSelect: 'none' }}>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                    Trạng thái {renderSortIcon('status')}
-                  </span>
-                </th>
+                {sortHeader('endDate', 'Thời hạn hợp đồng')}
+                {sortHeader('depositAmount', 'Tiền cọc')}
+                {sortHeader('monthlyRent', 'Giá thuê/tháng')}
+                {sortHeader('status', 'Trạng thái')}
                 <th>Thao tác</th>
               </tr>
             </thead>
             <tbody>
               {sortedContracts.length === 0 ? (
                 <tr>
-                  <td colSpan="8" style={{ textAlign: 'center', padding: '32px', color: '#94a3b8' }}>
-                    Không tìm thấy hợp đồng phù hợp.
+                  <td colSpan="8">
+                    <EmptyState
+                      compact
+                      icon={FileText}
+                      title="Không tìm thấy hợp đồng phù hợp"
+                      message={contracts.length === 0 ? 'Chưa có hợp đồng nào được lập.' : 'Thử đổi từ khóa hoặc bộ lọc.'}
+                    />
                   </td>
                 </tr>
               ) : (
@@ -302,26 +320,22 @@ export default function Contracts() {
                     <td>{c.tenant?.phone || '—'}</td>
                     <td>
                       <div style={{ fontSize: '12px' }}>
-                        <div>{new Date(c.startDate).toLocaleDateString('vi-VN')}</div>
+                        <div>{formatDate(c.startDate)}</div>
                         <span style={{ color: '#94a3b8' }}>đến</span>{' '}
-                        <div>{new Date(c.endDate).toLocaleDateString('vi-VN')}</div>
+                        <div>{formatDate(c.endDate)}</div>
                       </div>
                     </td>
                     <td>
-                      <strong>{Number(c.depositAmount).toLocaleString('vi-VN')} đ</strong>
+                      <strong>{formatMoney(c.depositAmount)}</strong>
                     </td>
                     <td>
-                      <strong style={{ color: '#059669' }}>{Number(c.monthlyRent).toLocaleString('vi-VN')} đ</strong>
+                      <strong style={{ color: '#059669' }}>{formatMoney(c.monthlyRent)}</strong>
                     </td>
                     <td>
-                      {c.status === 'ACTIVE' ? (
-                        <span className="badge badge-vacant">Hiệu lực</span>
-                      ) : (
-                        <span className="badge badge-rented">Đã kết thúc</span>
-                      )}
+                      <StatusBadge type="contract" status={c.status} />
                     </td>
                     <td>
-                      {c.status === 'ACTIVE' && (
+                      {c.status !== 'TERMINATED' && (
                         <button
                           onClick={() => handleTerminate(c.id, c.room?.roomCode)}
                           className="btn btn-outline btn-sm"
@@ -340,111 +354,105 @@ export default function Contracts() {
       </div>
 
       {/* Modal Lập Hợp Đồng Mới */}
-      {showModal && (
-        <div className="modal-overlay" onClick={() => setShowModal(false)}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-              <h2 style={{ fontSize: '18px', fontWeight: 800 }}>Lập Hợp Đồng Thuê Phòng Mới</h2>
-              <button onClick={() => setShowModal(false)} style={{ background: 'transparent', border: 'none', cursor: 'pointer' }}>
-                <X size={18} />
-              </button>
-            </div>
-
-            <form onSubmit={handleCreate}>
-              <div className="form-group">
-                <label className="form-label">Chọn phòng còn trống *</label>
-                <select
-                  required
-                  value={formData.roomId}
-                  onChange={handleRoomChange}
-                  className="form-select"
-                >
-                  <option value="">-- Chọn phòng trống --</option>
-                  {rooms.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      Phòng {r.roomCode} (Tầng {r.floor} - {Number(r.basePrice).toLocaleString('vi-VN')} đ/tháng)
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="form-group">
-                <label className="form-label">Chọn khách thuê *</label>
-                <select
-                  required
-                  value={formData.tenantId}
-                  onChange={(e) => setFormData({ ...formData, tenantId: e.target.value })}
-                  className="form-select"
-                >
-                  <option value="">-- Chọn khách thuê --</option>
-                  {tenants.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.fullName} ({t.phone || t.email})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                <div className="form-group">
-                  <label className="form-label">Ngày bắt đầu thuê *</label>
-                  <input
-                    type="date"
-                    required
-                    value={formData.startDate}
-                    onChange={(e) => setFormData({ ...formData, startDate: e.target.value })}
-                    className="form-input"
-                  />
-                </div>
-                <div className="form-group">
-                  <label className="form-label">Ngày kết thúc hợp đồng *</label>
-                  <input
-                    type="date"
-                    required
-                    value={formData.endDate}
-                    onChange={(e) => setFormData({ ...formData, endDate: e.target.value })}
-                    className="form-input"
-                  />
-                </div>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                <div className="form-group">
-                  <label className="form-label">Tiền đặt cọc (VNĐ) *</label>
-                  <input
-                    type="number"
-                    step="50000"
-                    required
-                    value={formData.depositAmount}
-                    onChange={(e) => setFormData({ ...formData, depositAmount: e.target.value })}
-                    className="form-input"
-                  />
-                </div>
-                <div className="form-group">
-                  <label className="form-label">Giá thuê thỏa thuận (VNĐ) *</label>
-                  <input
-                    type="number"
-                    step="50000"
-                    required
-                    value={formData.monthlyRent}
-                    onChange={(e) => setFormData({ ...formData, monthlyRent: e.target.value })}
-                    className="form-input"
-                  />
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '16px' }}>
-                <button type="button" onClick={() => setShowModal(false)} className="btn btn-secondary">
-                  Hủy
-                </button>
-                <button type="submit" className="btn btn-primary">
-                  Ký Hợp Đồng
-                </button>
-              </div>
-            </form>
+      <Modal
+        open={showModal}
+        onClose={() => setShowModal(false)}
+        dismissible={!saving}
+        title="Lập Hợp Đồng Thuê Phòng Mới"
+      >
+        <form onSubmit={handleCreate}>
+          <div className="form-group">
+            <label className="form-label">Chọn phòng còn trống *</label>
+            <select
+              required
+              value={formData.roomId}
+              onChange={handleRoomChange}
+              className="form-select"
+            >
+              <option value="">-- Chọn phòng trống --</option>
+              {rooms.map((r) => (
+                <option key={r.id} value={r.id}>
+                  Phòng {r.roomCode} (Tầng {r.floor} - {formatMoney(r.basePrice)}/tháng)
+                </option>
+              ))}
+            </select>
           </div>
-        </div>
-      )}
+
+          <div className="form-group">
+            <label className="form-label">Chọn khách thuê *</label>
+            <select
+              required
+              value={formData.tenantId}
+              onChange={(e) => setFormData({ ...formData, tenantId: e.target.value })}
+              className="form-select"
+            >
+              <option value="">-- Chọn khách thuê --</option>
+              {tenants.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.fullName} ({t.phone || t.email})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="form-grid-2">
+            <div className="form-group">
+              <label className="form-label">Ngày bắt đầu thuê *</label>
+              <input
+                type="date"
+                required
+                value={formData.startDate}
+                onChange={(e) => setFormData({ ...formData, startDate: e.target.value })}
+                className="form-input"
+              />
+            </div>
+            <div className="form-group">
+              <label className="form-label">Ngày kết thúc hợp đồng *</label>
+              <input
+                type="date"
+                required
+                value={formData.endDate}
+                onChange={(e) => setFormData({ ...formData, endDate: e.target.value })}
+                className="form-input"
+              />
+            </div>
+          </div>
+
+          <div className="form-grid-2">
+            <div className="form-group">
+              <label className="form-label">Tiền đặt cọc (VNĐ) *</label>
+              <input
+                type="number"
+                step="50000"
+                required
+                value={formData.depositAmount}
+                onChange={(e) => setFormData({ ...formData, depositAmount: e.target.value })}
+                className="form-input"
+              />
+            </div>
+            <div className="form-group">
+              <label className="form-label">Giá thuê thỏa thuận (VNĐ) *</label>
+              <input
+                type="number"
+                step="50000"
+                required
+                value={formData.monthlyRent}
+                onChange={(e) => setFormData({ ...formData, monthlyRent: e.target.value })}
+                className="form-input"
+              />
+            </div>
+          </div>
+
+          <div className="modal-footer">
+            <button type="button" onClick={() => setShowModal(false)} className="btn btn-secondary" disabled={saving}>
+              Hủy
+            </button>
+            <button type="submit" className="btn btn-primary" disabled={saving}>
+              {saving ? 'Đang lưu...' : 'Ký Hợp Đồng'}
+            </button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

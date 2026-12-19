@@ -229,6 +229,8 @@ button, input, select, textarea {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-bottom: 20px;
 }
 
@@ -327,6 +329,7 @@ button, input, select, textarea {
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.4px;
+  white-space: nowrap;
 }
 
 .badge-vacant {
@@ -1194,4 +1197,49 @@ button, input, select, textarea {
   padding: 2px 6px;
   border-radius: 4px;
   word-break: break-all;
+}
+
+/* Nút sắp xếp trong tiêu đề bảng */
+.th-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  color: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.th-sort:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Banner chào khách thuê */
+.hero-banner {
+  padding: 28px 32px;
+}
+
+.hero-banner-side {
+  text-align: right;
+}
+
+@media (max-width: 560px) {
+  .hero-banner {
+    padding: 20px;
+  }
+
+  .hero-banner h2 {
+    font-size: 21px !important;
+  }
+
+  .hero-banner-side {
+    width: 100%;
+    text-align: left;
+  }
 }
