@@ -1,30 +1,59 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Copy, Check, Upload, CheckCircle2, Clock, Info } from 'lucide-react';
+import { Copy, Check, Upload, CheckCircle2, Clock, Info, AlertTriangle, ImagePlus, X, QrCode } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from './Toast';
 import Modal from './Modal';
 import StatusBadge from './StatusBadge';
+import InvoiceBreakdown from './money/InvoiceBreakdown';
+import ProofImage from './money/ProofImage';
 import { formatMoney } from '../utils/format';
 import { getErrorMessage } from '../utils/error';
 import api from '../services/api';
 
 // Chỉ khách thuê, và chỉ khi hóa đơn còn phải trả, mới có form nộp bill.
 const PAYABLE_STATUSES = ['UNPAID', 'OVERDUE'];
+const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const MAX_PROOF_BYTES = 5 * 1024 * 1024;
+
+// Kiểm ảnh biên lai ngay trên máy khách để báo sớm; máy chủ vẫn kiểm lại nội dung thật.
+function checkProofFile(file) {
+  if (!ALLOWED_TYPES.includes(file.type)) return 'Chỉ nhận ảnh JPG, PNG hoặc WEBP.';
+  if (file.size > MAX_PROOF_BYTES) return 'Ảnh lớn hơn 5 MB. Hãy chọn ảnh nhỏ hơn.';
+  return '';
+}
 
 export default function VietQrModal({ invoice, onClose, onPaymentSubmitted }) {
   const { isLandlord } = useAuth();
   const toast = useToast();
   const [copiedField, setCopiedField] = useState(null);
-  const [proofUrl, setProofUrl] = useState(invoice?.paymentProofUrl || '');
+  const [file, setFile] = useState(null);
+  const [previewUrl, setPreviewUrl] = useState('');
+  const [fileError, setFileError] = useState('');
+  const [qrFailed, setQrFailed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
   const closeTimer = useRef(null);
+  const fileInputRef = useRef(null);
 
   useEffect(() => () => clearTimeout(closeTimer.current), []);
+
+  // Ảnh xem trước dùng địa chỉ tạm của trình duyệt, thu hồi khi đổi ảnh hoặc đóng hộp
+  useEffect(() => {
+    if (!file) {
+      setPreviewUrl('');
+      return undefined;
+    }
+    const url = URL.createObjectURL(file);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
 
   if (!invoice) return null;
 
   const canSubmit = !isLandlord && PAYABLE_STATUSES.includes(invoice.status);
+  const info = invoice.paymentInfo || {};
+  const hasBankAccount = Boolean(info.accountNo);
+  const rejectedBefore = PAYABLE_STATUSES.includes(invoice.status) && invoice.rejectReason;
 
   const copyToClipboard = async (text, fieldName) => {
     try {
@@ -36,14 +65,37 @@ export default function VietQrModal({ invoice, onClose, onPaymentSubmitted }) {
     }
   };
 
+  const handleFileChange = (e) => {
+    const picked = e.target.files?.[0];
+    if (!picked) return;
+    const problem = checkProofFile(picked);
+    if (problem) {
+      setFile(null);
+      setFileError(problem);
+      e.target.value = '';
+      return;
+    }
+    setFileError('');
+    setFile(picked);
+  };
+
+  const clearFile = () => {
+    setFile(null);
+    setFileError('');
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
   const handleSubmitProof = async (e) => {
     e.preventDefault();
+    if (submitting) return;
     setSubmitting(true);
     try {
-      // Không dán link thì không gửi biên lai nào, chủ trọ sẽ đối chiếu theo tiền vào tài khoản.
-      await api.post(`/invoices/${invoice.id}/submit-payment`, {
-        paymentProofUrl: proofUrl.trim() || undefined,
-        paymentMethod: 'QR',
+      const body = new FormData();
+      body.append('paymentMethod', 'QR');
+      if (file) body.append('proof', file);
+      // Phải nêu kiểu multipart, nếu không axios giữ kiểu JSON mặc định của api.js và gửi sai
+      await api.post(`/invoices/${invoice.id}/submit-payment`, body, {
+        headers: { 'Content-Type': 'multipart/form-data' },
       });
 
       import('canvas-confetti')
@@ -61,12 +113,6 @@ export default function VietQrModal({ invoice, onClose, onPaymentSubmitted }) {
       setSubmitting(false);
     }
   };
-
-  const bankName = 'MB Bank (Ngân Hàng Quân Đội)';
-  const accountNo = invoice.paymentInfo?.accountNo || '0388889999';
-  const accountName = invoice.paymentInfo?.accountName || 'NGUYEN VAN CHU TRO';
-  const transferContent = invoice.paymentInfo?.transferContent || `${invoice.room?.roomCode} T${invoice.month}_${invoice.year}`;
-  const qrUrl = invoice.paymentInfo?.vietQrUrl || `https://img.vietqr.io/image/MB-0388889999-compact2.png?amount=${Math.round(invoice.totalAmount)}&addInfo=${encodeURIComponent(transferContent)}&accountName=${encodeURIComponent(accountName)}`;
 
   // Lời nhắn thay cho form nộp bill khi người xem không nộp được
   let notice = null;
@@ -88,7 +134,8 @@ export default function VietQrModal({ invoice, onClose, onPaymentSubmitted }) {
   return (
     <Modal
       onClose={onClose}
-      maxWidth={680}
+      dismissible={!submitting && !success}
+      maxWidth={760}
       title="Phiếu Thu & Thanh Toán VietQR"
       subtitle={
         <>
@@ -107,131 +154,174 @@ export default function VietQrModal({ invoice, onClose, onPaymentSubmitted }) {
           </p>
         </div>
       ) : (
-        <div className="split-2">
-          {/* Cột 1: Mã VietQR */}
-          <div style={{ textAlign: 'center', background: '#f8fafc', padding: '16px', borderRadius: '12px', border: '1px solid #e2e8f0', alignSelf: 'start' }}>
-            <p style={{ fontSize: '12px', fontWeight: 700, color: '#475569', marginBottom: '8px', textTransform: 'uppercase' }}>
-              Quét mã qua ứng dụng ngân hàng
-            </p>
-            <img
-              src={qrUrl}
-              alt="VietQR Transfer"
-              style={{ width: '100%', maxWidth: '240px', borderRadius: '8px', boxShadow: '0 4px 12px rgba(0,0,0,0.08)' }}
-            />
-            <p style={{ fontSize: '11px', color: '#94a3b8', marginTop: '8px' }}>
-              Chuẩn Napas247 - Tự động điền đúng số tiền & nội dung
-            </p>
-          </div>
-
-          {/* Cột 2: Thông tin chuyển khoản & Bảng giá */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', minWidth: 0 }}>
-            <div style={{ background: '#eef2ff', padding: '12px', borderRadius: '8px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                <span style={{ fontSize: '12px', color: '#4338ca', fontWeight: 600 }}>TỔNG TIỀN CẦN THANH TOÁN</span>
-                <StatusBadge type="invoice" status={invoice.status} />
-              </div>
-              <p style={{ fontSize: '24px', fontWeight: 800, color: '#4f46e5' }}>
-                {formatMoney(invoice.totalAmount)}
-              </p>
-            </div>
-
-            {/* Thông tin STK */}
-            <div style={{ fontSize: '13px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                <span style={{ color: '#64748b' }}>Ngân hàng:</span>
-                <strong style={{ textAlign: 'right' }}>{bankName}</strong>
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                <span style={{ color: '#64748b' }}>Số tài khoản:</span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <code style={{ background: '#f1f5f9', padding: '2px 6px', borderRadius: '4px', fontWeight: 700 }}>
-                    {accountNo}
-                  </code>
-                  <button
-                    type="button"
-                    onClick={() => copyToClipboard(accountNo, 'acc')}
-                    className="icon-btn"
-                    style={{ color: '#6366f1' }}
-                    aria-label="Sao chép số tài khoản"
-                  >
-                    {copiedField === 'acc' ? <Check size={14} color="#10b981" /> : <Copy size={14} />}
-                  </button>
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                <span style={{ color: '#64748b' }}>Chủ tài khoản:</span>
-                <strong style={{ textAlign: 'right' }}>{accountName}</strong>
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                <span style={{ color: '#64748b' }}>Nội dung CK:</span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
-                  <code style={{ background: '#fef3c7', padding: '2px 6px', borderRadius: '4px', fontWeight: 700, color: '#92400e', overflowWrap: 'anywhere' }}>
-                    {transferContent}
-                  </code>
-                  <button
-                    type="button"
-                    onClick={() => copyToClipboard(transferContent, 'content')}
-                    className="icon-btn"
-                    style={{ color: '#6366f1' }}
-                    aria-label="Sao chép nội dung chuyển khoản"
-                  >
-                    {copiedField === 'content' ? <Check size={14} color="#10b981" /> : <Copy size={14} />}
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* Form gửi ảnh minh chứng: chỉ khách thuê và chỉ khi hóa đơn còn phải trả */}
-            {canSubmit && (
-              <form onSubmit={handleSubmitProof} style={{ marginTop: '8px', borderTop: '1px solid #f1f5f9', paddingTop: '12px' }}>
-                <label className="form-label" style={{ fontSize: '12px' }} htmlFor="proof-url">
-                  Link ảnh biên lai / Ủy nhiệm chi (Tùy chọn):
-                </label>
-                <div style={{ marginBottom: '12px' }}>
-                  <input
-                    id="proof-url"
-                    type="url"
-                    placeholder="https://..."
-                    value={proofUrl}
-                    onChange={(e) => setProofUrl(e.target.value)}
-                    className="form-input"
-                    style={{ fontSize: '12px', padding: '8px 10px' }}
+        <>
+          <div className="split-2">
+            {/* Cột 1: Mã VietQR */}
+            <div className="qr-box">
+              <p className="qr-box-title">Quét mã qua ứng dụng ngân hàng</p>
+              {info.vietQrUrl && !qrFailed ? (
+                <>
+                  <img
+                    src={info.vietQrUrl}
+                    alt={`Mã VietQR chuyển ${formatMoney(invoice.totalAmount)} cho phòng ${invoice.room?.roomCode}`}
+                    className="qr-img"
+                    onError={() => setQrFailed(true)}
                   />
+                  <p className="qr-hint">Mã tự điền đúng số tiền và nội dung chuyển khoản.</p>
+                </>
+              ) : (
+                <div className="qr-missing" role="status">
+                  <QrCode size={28} />
+                  <p>
+                    {hasBankAccount && qrFailed
+                      ? 'Không tải được ảnh mã QR (có thể do mất mạng). Hãy chuyển khoản theo thông tin bên cạnh.'
+                      : 'Chủ trọ chưa cài tài khoản ngân hàng nhận tiền nên chưa có mã QR. Hãy hỏi chủ trọ cách chuyển tiền.'}
+                  </p>
                 </div>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="btn btn-primary"
-                  style={{ width: '100%', fontSize: '13px' }}
-                >
-                  <Upload size={16} /> {submitting ? 'Đang gửi...' : 'Tôi Đã Chuyển Khoản & Gửi Bill'}
-                </button>
-              </form>
-            )}
+              )}
+            </div>
 
-            {notice && (
-              <div
-                style={{
-                  marginTop: '8px',
-                  display: 'flex',
-                  gap: '8px',
-                  alignItems: 'flex-start',
-                  padding: '10px 12px',
-                  borderRadius: '8px',
-                  fontSize: '12px',
-                  background: noticeDone ? '#d1fae5' : '#f1f5f9',
-                  color: noticeDone ? '#065f46' : '#475569',
-                }}
-              >
-                {noticeDone ? <CheckCircle2 size={16} style={{ flexShrink: 0 }} /> : invoice.status === 'PENDING_APPROVAL' ? <Clock size={16} style={{ flexShrink: 0 }} /> : <Info size={16} style={{ flexShrink: 0 }} />}
-                <span>{notice}</span>
+            {/* Cột 2: Thông tin chuyển khoản */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', minWidth: 0 }}>
+              <div className="pay-total">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: '12px', color: '#4338ca', fontWeight: 600 }}>TỔNG TIỀN CẦN THANH TOÁN</span>
+                  <StatusBadge type="invoice" status={invoice.status} />
+                </div>
+                <p className="pay-total-value">{formatMoney(invoice.totalAmount)}</p>
               </div>
-            )}
+
+              {hasBankAccount ? (
+                <div className="bank-rows">
+                  <div className="bank-row">
+                    <span className="bank-row-label">Ngân hàng:</span>
+                    <strong className="bank-row-value">{info.bankName || info.bankId}</strong>
+                  </div>
+                  <div className="bank-row">
+                    <span className="bank-row-label">Số tài khoản:</span>
+                    <div className="bank-row-value copy">
+                      <code className="code-acc">{info.accountNo}</code>
+                      <button
+                        type="button"
+                        onClick={() => copyToClipboard(info.accountNo, 'acc')}
+                        className="icon-btn"
+                        style={{ color: '#6366f1' }}
+                        aria-label="Sao chép số tài khoản"
+                      >
+                        {copiedField === 'acc' ? <Check size={14} color="#10b981" /> : <Copy size={14} />}
+                      </button>
+                    </div>
+                  </div>
+                  <div className="bank-row">
+                    <span className="bank-row-label">Chủ tài khoản:</span>
+                    <strong className="bank-row-value">{info.accountName}</strong>
+                  </div>
+                  <div className="bank-row">
+                    <span className="bank-row-label">Nội dung CK:</span>
+                    <div className="bank-row-value copy">
+                      <code className="code-content">{info.transferContent}</code>
+                      <button
+                        type="button"
+                        onClick={() => copyToClipboard(info.transferContent, 'content')}
+                        className="icon-btn"
+                        style={{ color: '#6366f1' }}
+                        aria-label="Sao chép nội dung chuyển khoản"
+                      >
+                        {copiedField === 'content' ? <Check size={14} color="#10b981" /> : <Copy size={14} />}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="notice-box warn" role="status">
+                  <Info size={16} style={{ flexShrink: 0 }} />
+                  <span>
+                    {isLandlord
+                      ? 'Bạn chưa nhập số tài khoản nhận tiền. Vào mục Cài đặt để nhập thì khách mới thấy mã QR.'
+                      : 'Chủ trọ chưa cài số tài khoản ngân hàng nhận tiền.'}
+                  </span>
+                </div>
+              )}
+            </div>
           </div>
-        </div>
+
+          <h3 className="section-title">Chi tiết hóa đơn</h3>
+          <InvoiceBreakdown invoice={invoice} />
+
+          {rejectedBefore && (
+            <div className="notice-box danger" role="alert">
+              <AlertTriangle size={16} style={{ flexShrink: 0 }} />
+              <span>
+                Lần nộp bill trước chưa được chủ trọ chấp nhận. Lý do: <strong>{invoice.rejectReason}</strong>
+              </span>
+            </div>
+          )}
+
+          {/* Khách đã nộp bill thì cho xem lại ảnh mình đã gửi */}
+          {invoice.status === 'PENDING_APPROVAL' && invoice.hasProof && !isLandlord && (
+            <>
+              <h3 className="section-title">Ảnh biên lai bạn đã gửi</h3>
+              <ProofImage invoiceId={invoice.id} version={invoice.status} />
+            </>
+          )}
+
+          {/* Form gửi ảnh biên lai: chỉ khách thuê và chỉ khi hóa đơn còn phải trả */}
+          {canSubmit && (
+            <form onSubmit={handleSubmitProof} className="proof-form" aria-label="Gửi bill chuyển khoản">
+              <label className="form-label" htmlFor="proof-file">
+                Ảnh biên lai chuyển khoản (không bắt buộc)
+              </label>
+              <p className="field-hint">Chọn ảnh JPG, PNG hoặc WEBP từ máy, tối đa 5 MB.</p>
+              <input
+                id="proof-file"
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={handleFileChange}
+                disabled={submitting}
+                className="proof-file-input"
+              />
+              {fileError && (
+                <p className="field-error" role="alert">
+                  {fileError}
+                </p>
+              )}
+              {previewUrl && (
+                <div className="proof-preview">
+                  <img src={previewUrl} alt="Ảnh biên lai đã chọn, xem trước khi gửi" />
+                  <div className="proof-preview-info">
+                    <span className="proof-file-name">{file.name}</span>
+                    <span className="field-hint">{(file.size / 1024).toFixed(0)} KB</span>
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={clearFile} disabled={submitting}>
+                      <X size={14} /> Bỏ ảnh này
+                    </button>
+                  </div>
+                </div>
+              )}
+              {!previewUrl && (
+                <p className="field-hint" style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                  <ImagePlus size={14} /> Không gửi ảnh thì chủ trọ sẽ đối chiếu theo tiền vào tài khoản.
+                </p>
+              )}
+              <button type="submit" disabled={submitting} className="btn btn-primary" style={{ width: '100%', marginTop: '12px' }}>
+                <Upload size={16} /> {submitting ? 'Đang gửi...' : 'Tôi Đã Chuyển Khoản & Gửi Bill'}
+              </button>
+            </form>
+          )}
+
+          {notice && (
+            <div className={`notice-box ${noticeDone ? 'ok' : ''}`} role="status">
+              {noticeDone ? (
+                <CheckCircle2 size={16} style={{ flexShrink: 0 }} />
+              ) : invoice.status === 'PENDING_APPROVAL' ? (
+                <Clock size={16} style={{ flexShrink: 0 }} />
+              ) : (
+                <Info size={16} style={{ flexShrink: 0 }} />
+              )}
+              <span>{notice}</span>
+            </div>
+          )}
+        </>
       )}
     </Modal>
   );
