@@ -30,9 +30,9 @@ jobs:
       run:
         working-directory: server
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: ${{ matrix.node }}
           cache: npm
@@ -58,9 +58,9 @@ jobs:
       run:
         working-directory: client
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: ${{ matrix.node }}
           cache: npm
@@ -71,3 +71,49 @@ jobs:
 
       - name: Build giao diện
         run: npm run build
+
+  # Dựng đúng ảnh Docker sẽ chạy trên Render, khởi động với dữ liệu mẫu rồi gọi thử như người dùng:
+  # giao diện, đăng nhập, PDF (phông tiếng Việt), và dữ liệu còn nguyên sau khi khởi động lại.
+  docker:
+    name: Ảnh Docker, dựng và chạy thử
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Dựng ảnh
+        run: docker build -t nha-tro .
+
+      - name: Chạy thử
+        run: |
+          set -euo pipefail
+          docker run -d --name nha-tro -p 5000:5000 -v nha-tro-data:/var/data \
+            -e JWT_SECRET="$(openssl rand -hex 32)" -e AUTO_SEED=true -e DEMO_MODE=true nha-tro
+          wait_ready() {
+            for _ in $(seq 1 60); do
+              curl -fsS http://localhost:5000/api/health >/dev/null 2>&1 && return 0
+              sleep 1
+            done
+            return 1
+          }
+          login() {
+            curl -fsS -X POST http://localhost:5000/api/auth/login -H 'Content-Type: application/json' \
+              -d '{"email":"admin@gmail.com","password":"admin123"}' | jq -er .token
+          }
+          wait_ready
+          curl -fsS http://localhost:5000/login | grep -q '<div id="root">'
+          TOKEN=$(login)
+          curl -fsS -H "Authorization: Bearer $TOKEN" http://localhost:5000/api/invoices > invoices.json
+          BEFORE=$(jq -e 'length | select(. > 0)' invoices.json)
+          curl -fsS -H "Authorization: Bearer $TOKEN" "http://localhost:5000/api/invoices/$(jq -r '.[0].id' invoices.json)/pdf" | head -c 5 | grep -q '%PDF-'
+          docker exec nha-tro node tools/create-landlord.js --reset-password | grep -q 'Đã đặt lại mật khẩu'
+          docker restart nha-tro
+          wait_ready
+          if login >/dev/null 2>&1; then echo 'Mật khẩu cũ vẫn dùng được sau khi khởi động lại'; exit 1; fi
+          AFTER=$(docker exec nha-tro node -e "import('@prisma/client').then(async ({ PrismaClient }) => { const p = new PrismaClient(); console.log(await p.invoice.count()); await p.\$disconnect(); })")
+          echo "Hóa đơn trước $BEFORE, sau khởi động lại $AFTER"
+          test "$BEFORE" = "$AFTER"
+
+      - name: Log máy chủ
+        if: always()
+        run: docker logs nha-tro
