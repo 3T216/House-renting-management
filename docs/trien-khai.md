@@ -219,9 +219,10 @@ Làm theo [tài liệu nối GitHub](https://render.com/docs/github):
 
 Thấy gì là đúng: ở bước 5.4, kho hiện trong danh sách để chọn.
 
-Lưu ý quyền: kho nằm ở tài khoản `3T216`.
-Cài ứng dụng Render lên kho của người khác cần người đó (hoặc quản trị viên tổ chức) đồng ý, đây là quy tắc chung của GitHub `[chưa kiểm với Render]`.
-Nếu bạn chỉ là thành viên nhóm, nhờ chủ kho làm bước này, hoặc fork kho về tài khoản của bạn rồi deploy từ bản fork.
+Lưu ý quyền: kho `3T216/House-renting-management` nằm ở một **tài khoản cá nhân** (`3T216`, không phải tổ chức) và đang để chế độ công khai (kiểm bằng GitHub CLI ngày 19/12/2026).
+Cài ứng dụng Render lên kho của người khác cần chính chủ tài khoản đó đồng ý, đây là quy tắc chung của GitHub `[chưa kiểm với Render]`.
+Nếu bạn chỉ là thành viên nhóm, nhờ chủ kho làm bước này, hoặc fork kho về tài khoản của bạn rồi deploy từ bản fork (bản fork có `render.yaml` giống hệt).
+Kho công khai nên Render có thể còn cho dựng từ địa chỉ kho công khai mà không cần cài ứng dụng GitHub `[chưa kiểm]`, tài liệu mục 12 không nói rõ với Blueprint.
 
 ### 5.4 Tạo Blueprint
 
@@ -734,7 +735,7 @@ Những điều tài liệu **không** nói rõ, nên chưa chắc: Render có c
 
 ## 13. Đã kiểm chứng gì, chưa kiểm chứng gì
 
-Mốc đo: 19/12/2026, máy Windows 11, Node 22.23.1, npm 10.9.8, mã ở commit `3c297fe`.
+Mốc đo: 19/12/2026, máy Windows 11, Node 22.23.1, npm 10.9.8, mã chạy ở commit `3c297fe` (các commit sau đó chỉ sửa tài liệu).
 Không dùng Docker trên máy này vì kho ảnh của Docker Desktop nằm ở ổ C, mà việc này được dặn không ghi ổ C.
 
 | Hạng mục | Kết quả | Cách đo |
