@@ -24,9 +24,10 @@ export default function GenerateInvoiceModal({ rooms, initial, onClose, onCreate
     month: initial?.month ?? currentPeriod().month,
     year: initial?.year ?? currentPeriod().year,
   }));
-  const [stayedDays, setStayedDays] = useState('');
-  const [roomCharge, setRoomCharge] = useState('');
-  const [chargeTouched, setChargeTouched] = useState(false);
+  // Chỉ lưu số chủ trọ tự nhập (null là chưa nhập). Số mặc định được tính lúc vẽ,
+  // nên dữ liệu điện nước tải về muộn không đè lên số đã gõ.
+  const [daysInput, setDaysInput] = useState(null);
+  const [chargeInput, setChargeInput] = useState(null);
   const [otherCharge, setOtherCharge] = useState('0');
   const [dueDate, setDueDate] = useState(() => defaultDueDateFor(period.month, period.year));
   const [dueTouched, setDueTouched] = useState(false);
@@ -60,21 +61,31 @@ export default function GenerateInvoiceModal({ rooms, initial, onClose, onCreate
   const totalDays = daysInMonth(period.month, period.year);
   const monthlyRent = row?.monthlyRent ?? room?.monthlyRent;
 
-  // Chọn phòng hoặc đổi kỳ thì điền lại số ngày ở và tiền phòng theo hợp đồng
-  useEffect(() => {
-    const days = row?.stayedDays ?? totalDays;
-    setStayedDays(roomId ? String(days) : '');
-    setRoomCharge(monthlyRent === undefined ? '' : String(proratedRent(monthlyRent, days, totalDays)));
-    setChargeTouched(false);
-  }, [roomId, row?.stayedDays, monthlyRent, totalDays]);
+  const defaultDays = roomId ? String(row?.stayedDays ?? totalDays) : '';
+  const stayedDays = daysInput ?? defaultDays;
+  const days = Number(stayedDays);
+  const daysValid = Number.isInteger(days) && days >= 1 && days <= totalDays;
+  const computedCharge =
+    monthlyRent !== undefined && daysValid ? String(proratedRent(monthlyRent, days, totalDays)) : '';
+  const roomCharge = chargeInput ?? computedCharge;
 
+  // Đổi phòng hoặc đổi kỳ thì quay về số ngày và tiền phòng theo hợp đồng
+  const clearInputs = () => {
+    setDaysInput(null);
+    setChargeInput(null);
+  };
+  const handleRoomChange = (value) => {
+    setRoomId(value);
+    clearInputs();
+  };
+  const handlePeriodChange = (value) => {
+    setPeriod(value);
+    clearInputs();
+  };
+  // Sửa số ngày thì tiền phòng tính lại theo số ngày mới
   const handleDaysChange = (value) => {
-    setStayedDays(value);
-    const days = Number(value);
-    if (monthlyRent !== undefined && Number.isInteger(days) && days >= 1 && days <= totalDays) {
-      setRoomCharge(String(proratedRent(monthlyRent, days, totalDays)));
-      setChargeTouched(false);
-    }
+    setDaysInput(value);
+    setChargeInput(null);
   };
 
   const periodText = `${period.month}/${period.year}`;
@@ -98,8 +109,9 @@ export default function GenerateInvoiceModal({ rooms, initial, onClose, onCreate
         dueDate: dueDate || undefined,
         note: note.trim() || undefined,
       };
-      if (chargeTouched && roomCharge !== '') body.roomCharge = Number(roomCharge);
-      else if (row && stayedDays !== '') body.stayedDays = Number(stayedDays);
+      // Không nhập gì thì để máy chủ tự tính theo hợp đồng
+      if (chargeInput) body.roomCharge = Number(chargeInput);
+      else if (daysInput) body.stayedDays = Number(daysInput);
       const res = await api.post('/invoices/generate', body);
       toast.success(res.data.message || 'Đã lập hóa đơn.');
       onCreated?.(res.data.invoice);
@@ -121,7 +133,7 @@ export default function GenerateInvoiceModal({ rooms, initial, onClose, onCreate
             required
             data-autofocus
             value={roomId}
-            onChange={(e) => setRoomId(e.target.value)}
+            onChange={(e) => handleRoomChange(e.target.value)}
             className="form-select"
           >
             <option value="">-- Chọn phòng --</option>
@@ -133,7 +145,7 @@ export default function GenerateInvoiceModal({ rooms, initial, onClose, onCreate
           </select>
         </div>
 
-        <PeriodPicker month={period.month} year={period.year} onChange={setPeriod} idPrefix="gen" />
+        <PeriodPicker month={period.month} year={period.year} onChange={handlePeriodChange} idPrefix="gen" />
 
         {statusError && (
           <div className="notice-box warn" role="alert" style={{ marginBottom: 12 }}>
@@ -191,10 +203,7 @@ export default function GenerateInvoiceModal({ rooms, initial, onClose, onCreate
               min="0"
               step="1"
               value={roomCharge}
-              onChange={(e) => {
-                setRoomCharge(e.target.value);
-                setChargeTouched(true);
-              }}
+              onChange={(e) => setChargeInput(e.target.value)}
               className="form-input"
             />
             <span className="field-hint">Tự tính theo số ngày ở, làm tròn tới nghìn đồng. Có thể nhập số khác.</span>
