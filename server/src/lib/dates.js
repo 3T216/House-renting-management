@@ -46,6 +46,15 @@ export function contractCoversMonth(contract, month, year) {
   return vnDayNumber(contract.startDate) <= last && vnDayNumber(contract.endDate) >= first;
 }
 
+export const daysInMonth = (month, year) => new Date(Date.UTC(year, month, 0)).getUTCDate();
+
+// Số ngày khách ở trong tháng, tính cả ngày vào. Chỉ xét ngày bắt đầu: quá ngày kết thúc mà chưa trả phòng
+// thì khách vẫn đang ở, nên tháng hết hạn vẫn tính đủ.
+export function stayedDaysInMonth(contract, month, year) {
+  const { first, last } = monthDayRange(month, year);
+  return last - Math.max(first, vnDayNumber(contract.startDate)) + 1;
+}
+
 // Ngày thuần (00:00 UTC) từ năm, tháng, ngày; tháng ngoài 1-12 tự tràn sang năm khác.
 export function dateOnly(year, month, day) {
   return new Date(Date.UTC(year, month - 1, day));

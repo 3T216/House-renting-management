@@ -1,5 +1,5 @@
 import { INVOICE_STATUSES, TENANT_PAYMENT_METHODS } from '../lib/constants.js';
-import { z, id, month, year, money, oneOf, optionalDate, optionalText, text, opt, withDefault } from './common.js';
+import { z, id, number, month, year, money, oneOf, optionalDate, optionalText, text, opt, withDefault } from './common.js';
 
 export const listInvoicesQuery = z.object({
   month: opt(month()),
@@ -14,6 +14,7 @@ export const generateInvoiceBody = z.object({
   month: month(),
   year: year(),
   roomCharge: opt(money('Tiền phòng')),
+  stayedDays: opt(number('Số ngày ở', { int: true, min: 1, max: 31 })),
   internetCharge: opt(money('Tiền internet')),
   trashCharge: opt(money('Tiền rác')),
   otherCharge: withDefault(money('Phí khác'), 0),

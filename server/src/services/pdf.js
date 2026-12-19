@@ -6,7 +6,7 @@
 // dấu tiếng Việt nên không dùng được.
 import { createRequire } from 'module';
 import PDFDocument from 'pdfkit';
-import { formatVnDate } from '../lib/dates.js';
+import { daysInMonth, formatVnDate } from '../lib/dates.js';
 import { isUsageCarried, METHOD_LABELS, STATUS_LABELS, withoutCarriedNote } from './invoices.js';
 
 const require = createRequire(import.meta.url);
@@ -29,7 +29,11 @@ export function invoiceLines(invoice, reading) {
     return `${number(used)} ${unit} × ${money(rate)}${range}`;
   };
   return [
-    { label: 'Tiền phòng', detail: '', amount: invoice.roomCharge },
+    {
+      label: 'Tiền phòng',
+      detail: invoice.stayedDays ? `Ở ${invoice.stayedDays}/${daysInMonth(invoice.month, invoice.year)} ngày` : '',
+      amount: invoice.roomCharge,
+    },
     {
       label: 'Tiền điện',
       detail: carried ? carriedDetail : usageNote(invoice.electricityUsage, invoice.electricityRate, 'kWh', reading?.electricityOld, reading?.electricityNew),

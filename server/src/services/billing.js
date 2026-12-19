@@ -13,6 +13,15 @@ export function usageBetween(oldValue, newValue) {
   return Math.max(0, roundUsage(newValue - oldValue));
 }
 
+// Tiền phòng khi ở không trọn tháng: chia theo số ngày của tháng, làm tròn tới nghìn đồng cho dễ thu.
+export function proratedRent(monthlyRent, stayedDays, daysInMonth) {
+  if (!Number.isInteger(stayedDays) || stayedDays < 1 || stayedDays > daysInMonth) {
+    throw new RangeError(`Số ngày ở phải từ 1 đến ${daysInMonth}, nhận được: ${stayedDays}`);
+  }
+  if (stayedDays === daysInMonth) return monthlyRent;
+  return Math.round((monthlyRent * stayedDays) / daysInMonth / 1000) * 1000;
+}
+
 function assertAmount(name, value) {
   if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
     throw new RangeError(`${name} phải là số không âm, nhận được: ${value}`);

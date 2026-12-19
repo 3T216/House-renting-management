@@ -26,6 +26,13 @@ after(() => server.close());
 
 const pad = (n) => String(n).padStart(2, '0');
 
+// Khách mới vào ngày 20: tiền phòng 3.200.000 đ chia theo số ngày ở, cộng internet 100.000 đ và rác 30.000 đ
+const NEW_RENT = 3200000;
+const newTenantTotal = ({ month, year }) => {
+  const total = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return Math.round((NEW_RENT * (total - 19)) / total / 1000) * 1000 + 130000;
+};
+
 // Dựng đúng tình huống: khách A có hóa đơn tháng M (đã thu tiền mặt), thanh lý hợp đồng,
 // khách B ký hợp đồng mới ngay trong tháng M. Đi hết bằng API thật.
 async function moveOutThenMoveIn({ month, year } = period(-1)) {
@@ -71,7 +78,7 @@ test('khách mới vào cùng tháng: hóa đơn của khách mới không tính
   assert.equal(invoice.waterUsage, 0);
   assert.equal(invoice.electricityCharge, 0);
   assert.equal(invoice.waterCharge, 0);
-  assert.equal(invoice.totalAmount, 3200000 + 100000 + 30000, 'chỉ còn tiền phòng, internet và rác');
+  assert.equal(invoice.totalAmount, newTenantTotal(ctx), 'chỉ còn tiền phòng, internet và rác');
   assert.equal(invoice.note, CARRY_NOTE);
 
   const keptA = await server.prisma.invoice.findUnique({ where: { id: ctx.invoiceA.id } });
@@ -100,7 +107,7 @@ test('lập hàng loạt cũng không tính lại điện nước cho khách m�
   assert.equal(stored.contractId, ctx.contractB.id);
   assert.equal(stored.electricityUsage, 0);
   assert.equal(stored.waterUsage, 0);
-  assert.equal(stored.totalAmount, 3200000 + 100000 + 30000);
+  assert.equal(stored.totalAmount, newTenantTotal(ctx));
   assert.equal(stored.note, CARRY_NOTE);
 });
 
@@ -117,7 +124,7 @@ test('lập lại hóa đơn đã hủy của khách mới vẫn không tính đ
   assert.equal(again.body.invoice.electricityUsage, 0);
   assert.equal(again.body.invoice.waterCharge, 0);
   assert.equal(again.body.invoice.note, CARRY_NOTE);
-  assert.equal(again.body.invoice.totalAmount, 3200000 + 100000 + 30000);
+  assert.equal(again.body.invoice.totalAmount, newTenantTotal(ctx));
 });
 
 test('hóa đơn của khách cũ bị hủy trước thì khách mới mới là người trả điện nước của tháng', async () => {

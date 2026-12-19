@@ -1,5 +1,5 @@
 import prisma from '../prisma.js';
-import { contractCoversMonth, vnParts, vnPeriod } from '../lib/dates.js';
+import { contractCoversMonth, daysInMonth, stayedDaysInMonth, vnParts, vnPeriod } from '../lib/dates.js';
 import { notFound } from '../lib/errors.js';
 import { assertTenantRoom, isLandlord, liveContractFilter, tenantLiveContracts } from '../services/access.js';
 import { findPreviousReading, recordReading } from '../services/readings.js';
@@ -89,13 +89,17 @@ export const getUtilityStatus = async (req, res) => {
       }),
       findPreviousReading(prisma, contract.roomId, month, year),
     ]);
+    const covers = contractCoversMonth(contract, month, year);
     rows.push({
       roomId: contract.roomId,
       roomCode: contract.room.roomCode,
       floor: contract.room.floor,
       contractId: contract.id,
       tenantName: contract.tenant.fullName,
-      contractCoversMonth: contractCoversMonth(contract, month, year),
+      contractCoversMonth: covers,
+      monthlyRent: contract.monthlyRent,
+      stayedDays: covers ? stayedDaysInMonth(contract, month, year) : null,
+      daysInMonth: daysInMonth(month, year),
       hasReading: Boolean(reading),
       hasInvoice: Boolean(invoice),
       reading,

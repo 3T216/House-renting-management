@@ -1,10 +1,10 @@
 // Lập hóa đơn và các bước chuyển trạng thái. Mọi chuyển trạng thái đều kèm điều kiện trạng thái cũ
 // ngay trong câu lệnh cập nhật, nên hai lượt bấm cùng lúc không thể cùng thành công.
 import { OPEN_INVOICE_STATUSES } from '../lib/constants.js';
-import { contractCoversMonth, defaultDueDate, formatVnDate, startOfVnDay } from '../lib/dates.js';
+import { contractCoversMonth, daysInMonth, defaultDueDate, formatVnDate, startOfVnDay, stayedDaysInMonth } from '../lib/dates.js';
 import { LIVE_CONTRACT_STATUSES } from '../lib/constants.js';
-import { conflict, notFound } from '../lib/errors.js';
-import { calculateInvoice, usageBetween } from './billing.js';
+import { badRequest, conflict, notFound } from '../lib/errors.js';
+import { calculateInvoice, proratedRent, usageBetween } from './billing.js';
 import { getSettings } from './settings.js';
 import { formatMoney, notifyUser } from './notify.js';
 import { periodLabel } from './readings.js';
@@ -114,6 +114,16 @@ export async function assertNoInvoiceDependsOn(client, invoice) {
   }
 }
 
+// Tiền phòng của kỳ: chủ trọ nhập tay thì dùng đúng số đó; không thì theo số ngày ở (nhập, hoặc tính từ ngày vào).
+// stayedDays chỉ có giá trị khi tiền phòng thật sự được chia theo ngày.
+function resolveRoomCharge(contract, month, year, overrides) {
+  if (overrides.roomCharge !== undefined) return { roomCharge: overrides.roomCharge, stayedDays: null };
+  const total = daysInMonth(month, year);
+  const days = overrides.stayedDays ?? stayedDaysInMonth(contract, month, year);
+  if (days > total) throw badRequest(`Số ngày ở không được quá ${total} ngày của tháng ${periodLabel(month, year)}.`);
+  return { roomCharge: proratedRent(contract.monthlyRent, days, total), stayedDays: days < total ? days : null };
+}
+
 // Lập (hoặc lập lại hóa đơn đã hủy) cho phòng trong kỳ. Ném lỗi nghiệp vụ nếu không lập được.
 export async function createInvoiceForRoom(client, { roomId, month, year, overrides = {}, actorId }) {
   const room = await client.room.findUnique({ where: { id: roomId } });
@@ -142,8 +152,9 @@ export async function createInvoiceForRoom(client, { roomId, month, year, overri
   const alreadyBilled = await findOtherContractInvoice(client, { roomId, month, year, contractId: contract.id });
 
   const settings = await getSettings(client);
+  const { roomCharge, stayedDays } = resolveRoomCharge(contract, month, year, overrides);
   const figures = calculateInvoice({
-    roomCharge: overrides.roomCharge ?? contract.monthlyRent,
+    roomCharge,
     electricityUsage: alreadyBilled ? 0 : usageBetween(reading.electricityOld, reading.electricityNew),
     waterUsage: alreadyBilled ? 0 : usageBetween(reading.waterOld, reading.waterNew),
     electricityRate: settings.electricityRate,
@@ -163,6 +174,7 @@ export async function createInvoiceForRoom(client, { roomId, month, year, overri
         where: { id: existing.id, status: 'CANCELLED' },
         data: {
           ...figures,
+          stayedDays,
           status: 'UNPAID',
           dueDate,
           note,
@@ -176,7 +188,7 @@ export async function createInvoiceForRoom(client, { roomId, month, year, overri
       invoice = await client.invoice.findUnique({ where: { id: existing.id } });
     } else {
       invoice = await client.invoice.create({
-        data: { contractId: contract.id, roomId, month, year, ...figures, status: 'UNPAID', dueDate, note },
+        data: { contractId: contract.id, roomId, month, year, ...figures, stayedDays, status: 'UNPAID', dueDate, note },
       });
     }
   } catch (error) {
