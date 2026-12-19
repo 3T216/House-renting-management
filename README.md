@@ -28,7 +28,16 @@ Lệnh này khởi chạy đồng thời hai dịch vụ:
 - **Frontend (Client):** [http://localhost:5173](http://localhost:5173) (React + Vite)
 - **Backend (Server):** [http://localhost:5000](http://localhost:5000) (Node.js + Express + Prisma SQLite)
 
-### 3. Chạy kiểm thử
+### 3. Chạy như bản thật (production)
+
+```bash
+npm run build   # build giao diện vào client/dist
+npm start       # một tiến trình, một cổng: http://localhost:5000
+```
+
+Ở chế độ này máy chủ Express phục vụ luôn giao diện đã build, nên không cần chạy Vite. Mặc định API chỉ nhận yêu cầu cùng nguồn; muốn cho giao diện ở địa chỉ khác gọi API thì đặt `CORS_ORIGIN` trong `server/.env` (danh sách cách nhau bằng dấu phẩy, hoặc `*`).
+
+### 4. Chạy kiểm thử
 
 ```bash
 npm test
