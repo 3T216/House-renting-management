@@ -102,7 +102,8 @@ cd House-renting-management
 Thấy gì là đúng: dòng đầu là `Cloning into 'House-renting-management'...`, sau vài giây về lại dấu nhắc lệnh, không có chữ `fatal`.
 Gõ `ls` (PowerShell và Git Bash) hoặc `dir` (cmd) thấy các mục `client`, `server`, `docs`, `scripts`, `package.json`, `README.md`.
 
-Nếu Git hỏi tài khoản GitHub, đăng nhập bằng tài khoản của bạn: kho có thể đang để chế độ riêng tư và cần được mời vào.
+Kho đang để chế độ công khai (kiểm ngày 19/12/2026) nên clone không cần đăng nhập.
+Nếu sau này kho chuyển sang riêng tư và Git hỏi tài khoản GitHub, đăng nhập bằng tài khoản đã được mời vào kho.
 
 Bây giờ chạy một lệnh duy nhất:
 
@@ -710,7 +711,8 @@ Chỉ có **một** tài khoản chủ trọ: lệnh tạo mới (`--email`, `--
 
 ## 14. Đã thử gì, chưa thử gì
 
-Mốc kiểm: 19/12/2026, máy Windows 11, Node 22.23.1, npm 10.9.8, Git 2.52.0, mã ở commit `3c297fe`, trên một bản clone mới (clone từ cây làm việc cục bộ thay vì từ GitHub).
+Mốc kiểm: 19/12/2026, máy Windows 11, Node 22.23.1, npm 10.9.8, Git 2.52.0, mã chạy ở commit `3c297fe` (các commit sau đó chỉ sửa tài liệu), trên một bản clone mới làm lại từ đầu sau khi tài liệu được commit.
+Bản clone lấy từ cây làm việc cục bộ thay vì từ GitHub, nên lệnh `git clone` với địa chỉ GitHub trong mục 2 chưa chạy lại bằng đường mạng.
 
 **Đã chạy thật trên máy đó và thấy đúng như tài liệu:**
 
