@@ -53,26 +53,8 @@ export default function Login() {
   };
 
   return (
-    <div
-      style={{
-        minHeight: '100vh',
-        background: 'linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '24px',
-      }}
-    >
-      <div
-        style={{
-          width: '100%',
-          maxWidth: '440px',
-          background: '#ffffff',
-          borderRadius: '20px',
-          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.35)',
-          padding: '36px 32px',
-        }}
-      >
+    <div className="auth-page">
+      <div className="auth-card" style={{ maxWidth: '440px' }}>
         <div style={{ textAlign: 'center', marginBottom: '28px' }}>
           <div
             style={{
