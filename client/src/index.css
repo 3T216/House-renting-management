@@ -2347,3 +2347,255 @@ button, input, select, textarea {
     flex: 1 1 auto;
   }
 }
+
+/* Trang Ghi điện nước (pages/landlord/Utilities.jsx) */
+.rate-box {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 10px 14px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: #ffffff;
+  font-size: 13px;
+  margin-bottom: 16px;
+}
+
+.rate-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.read-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.read-row {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr) minmax(0, 1fr) 150px;
+  gap: 12px;
+  align-items: start;
+  padding: 12px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: #ffffff;
+}
+
+.read-row.locked {
+  background: #f8fafc;
+}
+
+.read-room {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.read-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  font-size: 11px;
+  font-weight: 700;
+  background: #f1f5f9;
+  color: var(--text-muted);
+}
+
+.read-state.ok {
+  background: var(--color-success-light);
+  color: var(--color-success-text);
+}
+
+.read-state.dirty {
+  background: var(--color-warning-light);
+  color: var(--color-warning-text);
+}
+
+.meter-block {
+  min-width: 0;
+  padding: 10px;
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+}
+
+.meter-block.elec {
+  background: #fffbeb;
+  border-color: #fef3c7;
+}
+
+.meter-block.water {
+  background: #f0f9ff;
+  border-color: #e0f2fe;
+}
+
+.meter-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.meter-block.elec .meter-title {
+  color: #b45309;
+}
+
+.meter-block.water .meter-title {
+  color: #0369a1;
+}
+
+.meter-inputs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.meter-inputs > div {
+  min-width: 0;
+}
+
+.meter-inputs .form-input {
+  padding: 8px 10px;
+}
+
+.meter-inputs .form-input[readonly],
+.meter-inputs .form-input:disabled {
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.meter-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-bottom: 3px;
+}
+
+.meter-usage {
+  margin-top: 8px;
+  font-size: 13px;
+}
+
+.read-extra {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 4px;
+}
+
+.check-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.check-row input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--color-primary);
+}
+
+.read-notes {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.note {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.note svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.locked-note {
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.warn-note {
+  background: var(--color-warning-light);
+  color: var(--color-warning-text);
+}
+
+.error-note {
+  background: var(--color-danger-light);
+  color: var(--color-danger-text);
+}
+
+.error-list {
+  margin: 4px 0 0 18px;
+}
+
+.history-head {
+  padding: 18px 20px;
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.usage-e {
+  color: #d97706;
+}
+
+.usage-w {
+  color: #0284c7;
+}
+
+@media (max-width: 1100px) {
+  .read-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .read-room {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+  }
+
+  .read-room .read-state {
+    margin-top: 0;
+  }
+
+  .read-extra {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+  }
+}
+
+@media (max-width: 560px) {
+  .read-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
