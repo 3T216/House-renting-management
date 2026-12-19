@@ -121,7 +121,8 @@ export default function Profile() {
     setAvatarUrl(`https://api.dicebear.com/7.x/initials/svg?seed=${seed}`);
   };
 
-  const activeContract = user?.contracts?.[0];
+  // Hợp đồng đang ở (hiệu lực hoặc hết hạn chưa trả phòng), lấy từ /auth/me mỗi lần mở trang
+  const liveContracts = user?.contracts || [];
   const displayAvatar =
     avatarUrl ||
     user?.avatarUrl ||
@@ -180,7 +181,7 @@ export default function Profile() {
               </span>
             </div>
             <p style={{ fontSize: '14px', color: '#c7d2fe', marginTop: '4px' }}>{user?.email}</p>
-            {!isLandlord && activeContract?.room && (
+            {!isLandlord && liveContracts.length > 0 && (
               <p
                 style={{
                   fontSize: '13px',
@@ -191,7 +192,10 @@ export default function Profile() {
                   gap: '6px',
                 }}
               >
-                <Home size={14} /> Đang thuê: <strong>Phòng {activeContract.room.roomCode}</strong>
+                <Home size={14} /> Đang thuê:{' '}
+                <strong>
+                  {liveContracts.length > 1 ? 'Các phòng' : 'Phòng'} {liveContracts.map((c) => c.room.roomCode).join(', ')}
+                </strong>
               </p>
             )}
           </div>
@@ -230,11 +234,12 @@ export default function Profile() {
 
           <form onSubmit={handleUpdateProfile}>
             <div className="form-group">
-              <label className="form-label">
+              <label className="form-label" htmlFor="profile-email">
                 <Mail size={14} style={{ verticalAlign: 'middle', marginRight: '6px' }} />
                 Email đăng nhập
               </label>
               <input
+                id="profile-email"
                 type="email"
                 className="form-input"
                 value={user?.email || ''}
@@ -244,12 +249,14 @@ export default function Profile() {
             </div>
 
             <div className="form-group">
-              <label className="form-label">
+              <label className="form-label" htmlFor="profile-fullName">
                 <User size={14} style={{ verticalAlign: 'middle', marginRight: '6px' }} />
                 Họ và tên *
               </label>
               <input
+                id="profile-fullName"
                 type="text"
+                autoComplete="name"
                 className="form-input"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
@@ -259,12 +266,14 @@ export default function Profile() {
             </div>
 
             <div className="form-group">
-              <label className="form-label">
+              <label className="form-label" htmlFor="profile-phone">
                 <Phone size={14} style={{ verticalAlign: 'middle', marginRight: '6px' }} />
                 Số điện thoại
               </label>
               <input
+                id="profile-phone"
                 type="tel"
+                autoComplete="tel"
                 className="form-input"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
@@ -273,11 +282,12 @@ export default function Profile() {
             </div>
 
             <div className="form-group">
-              <label className="form-label">
+              <label className="form-label" htmlFor="profile-identityCard">
                 <CreditCard size={14} style={{ verticalAlign: 'middle', marginRight: '6px' }} />
                 Số CCCD / CMND
               </label>
               <input
+                id="profile-identityCard"
                 type="text"
                 className="form-input"
                 value={identityCard}
@@ -288,7 +298,7 @@ export default function Profile() {
 
             <div className="form-group">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                <label className="form-label" style={{ marginBottom: 0 }}>
+                <label className="form-label" htmlFor="profile-avatar" style={{ marginBottom: 0 }}>
                   <ImageIcon size={14} style={{ verticalAlign: 'middle', marginRight: '6px' }} />
                   URL Ảnh đại diện
                 </label>
@@ -308,6 +318,7 @@ export default function Profile() {
                 </button>
               </div>
               <input
+                id="profile-avatar"
                 type="url"
                 className="form-input"
                 value={avatarUrl}
@@ -353,9 +364,11 @@ export default function Profile() {
 
           <form onSubmit={handleChangePassword}>
             <div className="form-group">
-              <label className="form-label">Mật khẩu hiện tại *</label>
+              <label className="form-label" htmlFor="pw-old">Mật khẩu hiện tại *</label>
               <input
+                id="pw-old"
                 type="password"
+                autoComplete="current-password"
                 className="form-input"
                 value={oldPassword}
                 onChange={(e) => setOldPassword(e.target.value)}
@@ -365,9 +378,11 @@ export default function Profile() {
             </div>
 
             <div className="form-group">
-              <label className="form-label">Mật khẩu mới *</label>
+              <label className="form-label" htmlFor="pw-new">Mật khẩu mới *</label>
               <input
+                id="pw-new"
                 type="password"
+                autoComplete="new-password"
                 className="form-input"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
@@ -377,9 +392,11 @@ export default function Profile() {
             </div>
 
             <div className="form-group">
-              <label className="form-label">Xác nhận mật khẩu mới *</label>
+              <label className="form-label" htmlFor="pw-confirm">Xác nhận mật khẩu mới *</label>
               <input
+                id="pw-confirm"
                 type="password"
+                autoComplete="new-password"
                 className="form-input"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}

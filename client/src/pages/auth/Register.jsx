@@ -70,6 +70,7 @@ export default function Register() {
 
         {error && (
           <div
+            role="alert"
             style={{
               background: '#fee2e2',
               color: '#991b1b',
@@ -85,11 +86,13 @@ export default function Register() {
 
         <form onSubmit={handleRegister}>
           <div className="form-group">
-            <label className="form-label">Họ và tên *</label>
+            <label className="form-label" htmlFor="reg-fullName">Họ và tên *</label>
             <div style={{ position: 'relative' }}>
               <input
                 type="text"
+                id="reg-fullName"
                 name="fullName"
+                autoComplete="name"
                 required
                 placeholder="Nguyễn Văn A"
                 value={formData.fullName}
@@ -102,11 +105,13 @@ export default function Register() {
           </div>
 
           <div className="form-group">
-            <label className="form-label">Email đăng nhập *</label>
+            <label className="form-label" htmlFor="reg-email">Email đăng nhập *</label>
             <div style={{ position: 'relative' }}>
               <input
                 type="email"
+                id="reg-email"
                 name="email"
+                autoComplete="email"
                 required
                 placeholder="vana@gmail.com"
                 value={formData.email}
@@ -120,11 +125,13 @@ export default function Register() {
 
           <div className="form-grid-2">
             <div className="form-group">
-              <label className="form-label">Số điện thoại</label>
+              <label className="form-label" htmlFor="reg-phone">Số điện thoại</label>
               <div style={{ position: 'relative' }}>
                 <input
                   type="tel"
+                  id="reg-phone"
                   name="phone"
+                  autoComplete="tel"
                   placeholder="0987..."
                   value={formData.phone}
                   onChange={handleChange}
@@ -136,11 +143,13 @@ export default function Register() {
             </div>
 
             <div className="form-group">
-              <label className="form-label">Số CCCD / CMND</label>
+              <label className="form-label" htmlFor="reg-identityCard">Số CCCD / CMND</label>
               <div style={{ position: 'relative' }}>
                 <input
                   type="text"
+                  id="reg-identityCard"
                   name="identityCard"
+                  autoComplete="off"
                   placeholder="0012..."
                   value={formData.identityCard}
                   onChange={handleChange}
@@ -153,11 +162,13 @@ export default function Register() {
           </div>
 
           <div className="form-group">
-            <label className="form-label">Mật khẩu *</label>
+            <label className="form-label" htmlFor="reg-password">Mật khẩu *</label>
             <div style={{ position: 'relative' }}>
               <input
                 type="password"
+                id="reg-password"
                 name="password"
+                autoComplete="new-password"
                 required
                 minLength={6}
                 placeholder="Tối thiểu 6 ký tự"
