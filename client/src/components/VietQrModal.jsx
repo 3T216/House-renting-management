@@ -15,6 +15,8 @@ const PAYABLE_STATUSES = ['UNPAID', 'OVERDUE'];
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_PROOF_BYTES = 5 * 1024 * 1024;
 
+const formatSize = (bytes) => (bytes < 1024 ? `${bytes} byte` : bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
+
 // Kiểm ảnh biên lai ngay trên máy khách để báo sớm; máy chủ vẫn kiểm lại nội dung thật.
 function checkProofFile(file) {
   if (!ALLOWED_TYPES.includes(file.type)) return 'Chỉ nhận ảnh JPG, PNG hoặc WEBP.';
@@ -291,7 +293,7 @@ export default function VietQrModal({ invoice, onClose, onPaymentSubmitted }) {
                   <img src={previewUrl} alt="Ảnh biên lai đã chọn, xem trước khi gửi" />
                   <div className="proof-preview-info">
                     <span className="proof-file-name">{file.name}</span>
-                    <span className="field-hint">{(file.size / 1024).toFixed(0)} KB</span>
+                    <span className="field-hint">{formatSize(file.size)}</span>
                     <button type="button" className="btn btn-secondary btn-sm" onClick={clearFile} disabled={submitting}>
                       <X size={14} /> Bỏ ảnh này
                     </button>
