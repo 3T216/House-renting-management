@@ -9,7 +9,7 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const { login } = useAuth();
+  const { login, demoMode } = useAuth();
   const navigate = useNavigate();
 
   const handleLogin = async (e) => {
@@ -96,51 +96,56 @@ export default function Login() {
           </div>
         )}
 
-        {/* Demo Fast Login Buttons */}
-        <div style={{ marginBottom: '24px' }}>
-          <p style={{ fontSize: '12px', fontWeight: 700, color: '#64748b', marginBottom: '8px', textTransform: 'uppercase' }}>
-            ⚡ Đăng nhập nhanh tài khoản mẫu:
-          </p>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            <button
-              type="button"
-              onClick={() => quickDemoLogin('admin@gmail.com', 'admin123')}
-              className="btn btn-secondary"
-              style={{ justifyContent: 'flex-start', padding: '8px 12px', fontSize: '13px' }}
-            >
-              <ShieldCheck size={18} color="#4f46e5" />
-              <div style={{ textAlign: 'left', lineHeight: 1.2 }}>
-                <strong>Chủ Trọ Quản Lý</strong>
-                <div style={{ fontSize: '11px', color: '#64748b' }}>admin@gmail.com</div>
-              </div>
-            </button>
+        {/* Đăng nhập nhanh: chỉ hiện khi máy chủ bật DEMO_MODE */}
+        {demoMode && (
+          <>
+            <div style={{ marginBottom: '24px' }}>
+              <p style={{ fontSize: '12px', fontWeight: 700, color: '#64748b', marginBottom: '8px', textTransform: 'uppercase' }}>
+                ⚡ Đăng nhập nhanh tài khoản mẫu:
+              </p>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <button
+                  type="button"
+                  onClick={() => quickDemoLogin('admin@gmail.com', 'admin123')}
+                  className="btn btn-secondary"
+                  style={{ justifyContent: 'flex-start', padding: '8px 12px', fontSize: '13px' }}
+                >
+                  <ShieldCheck size={18} color="#4f46e5" />
+                  <div style={{ textAlign: 'left', lineHeight: 1.2 }}>
+                    <strong>Chủ Trọ Quản Lý</strong>
+                    <div style={{ fontSize: '11px', color: '#64748b' }}>admin@gmail.com</div>
+                  </div>
+                </button>
 
-            <button
-              type="button"
-              onClick={() => quickDemoLogin('hoang.nam@gmail.com', '123456')}
-              className="btn btn-secondary"
-              style={{ justifyContent: 'flex-start', padding: '8px 12px', fontSize: '13px' }}
-            >
-              <UserCheck size={18} color="#10b981" />
-              <div style={{ textAlign: 'left', lineHeight: 1.2 }}>
-                <strong>Người Thuê (Phòng P101 - Nam)</strong>
-                <div style={{ fontSize: '11px', color: '#64748b' }}>hoang.nam@gmail.com</div>
+                <button
+                  type="button"
+                  onClick={() => quickDemoLogin('hoang.nam@gmail.com', '123456')}
+                  className="btn btn-secondary"
+                  style={{ justifyContent: 'flex-start', padding: '8px 12px', fontSize: '13px' }}
+                >
+                  <UserCheck size={18} color="#10b981" />
+                  <div style={{ textAlign: 'left', lineHeight: 1.2 }}>
+                    <strong>Người Thuê (Phòng P101 - Nam)</strong>
+                    <div style={{ fontSize: '11px', color: '#64748b' }}>hoang.nam@gmail.com</div>
+                  </div>
+                </button>
               </div>
-            </button>
-          </div>
-        </div>
+            </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', margin: '20px 0', color: '#cbd5e1' }}>
-          <div style={{ flex: 1, height: '1px', background: '#e2e8f0' }} />
-          <span style={{ padding: '0 10px', fontSize: '12px', color: '#94a3b8' }}>hoặc đăng nhập thủ công</span>
-          <div style={{ flex: 1, height: '1px', background: '#e2e8f0' }} />
-        </div>
+            <div style={{ display: 'flex', alignItems: 'center', margin: '20px 0', color: '#cbd5e1' }}>
+              <div style={{ flex: 1, height: '1px', background: '#e2e8f0' }} />
+              <span style={{ padding: '0 10px', fontSize: '12px', color: '#94a3b8' }}>hoặc đăng nhập thủ công</span>
+              <div style={{ flex: 1, height: '1px', background: '#e2e8f0' }} />
+            </div>
+          </>
+        )}
 
         <form onSubmit={handleLogin}>
           <div className="form-group">
-            <label className="form-label">Email tài khoản</label>
+            <label className="form-label" htmlFor="login-email">Email tài khoản</label>
             <div style={{ position: 'relative' }}>
               <input
+                id="login-email"
                 type="email"
                 required
                 placeholder="name@example.com"
@@ -154,9 +159,10 @@ export default function Login() {
           </div>
 
           <div className="form-group">
-            <label className="form-label">Mật khẩu</label>
+            <label className="form-label" htmlFor="login-password">Mật khẩu</label>
             <div style={{ position: 'relative' }}>
               <input
+                id="login-password"
                 type="password"
                 required
                 placeholder="••••••••"

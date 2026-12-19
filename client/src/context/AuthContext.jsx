@@ -11,6 +11,24 @@ export const AuthProvider = ({ children }) => {
   });
   const [token, setToken] = useState(() => localStorage.getItem('token') || null);
   const [loading, setLoading] = useState(true);
+  // Chế độ demo do máy chủ quyết định (biến DEMO_MODE). Chưa biết hoặc không hỏi được thì coi như tắt,
+  // để nút đăng nhập nhanh không lộ ra ở bản thật.
+  const [demoMode, setDemoMode] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .get('/config')
+      .then((res) => {
+        if (!cancelled) setDemoMode(res.data?.demoMode === true);
+      })
+      .catch(() => {
+        if (!cancelled) setDemoMode(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     const verifyUser = async () => {
@@ -55,6 +73,7 @@ export const AuthProvider = ({ children }) => {
         user,
         token,
         loading,
+        demoMode,
         login,
         logout,
         updateUser,
