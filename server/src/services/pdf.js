@@ -7,7 +7,7 @@
 import { createRequire } from 'module';
 import PDFDocument from 'pdfkit';
 import { formatVnDate } from '../lib/dates.js';
-import { METHOD_LABELS, STATUS_LABELS } from './invoices.js';
+import { isUsageCarried, METHOD_LABELS, STATUS_LABELS, withoutCarriedNote } from './invoices.js';
 
 const require = createRequire(import.meta.url);
 export const FONT_REGULAR = require.resolve('dejavu-fonts-ttf/ttf/DejaVuSans.ttf');
@@ -19,7 +19,11 @@ const number = (value) => Number(value).toLocaleString('vi-VN', { maximumFractio
 const COLORS = { ink: '#1e293b', muted: '#64748b', line: '#cbd5e1', accent: '#4f46e5' };
 
 // Dòng chi tiết của từng khoản; điện nước ghi rõ chỉ số cũ, mới, số tiêu thụ và đơn giá đã chụp lúc lập.
+// Hóa đơn không tính điện nước vì đã tính ở hợp đồng trước của phòng thì nói rõ điều đó, không in
+// "0 kWh" kèm chỉ số cũ, mới của cả tháng (dễ hiểu nhầm là công tơ không chạy).
 export function invoiceLines(invoice, reading) {
+  const carried = isUsageCarried(invoice, reading);
+  const carriedDetail = 'Đã tính ở hợp đồng trước của phòng';
   const usageNote = (used, rate, unit, from, to) => {
     const range = from !== undefined ? ` (chỉ số ${number(from)} → ${number(to)})` : '';
     return `${number(used)} ${unit} × ${money(rate)}${range}`;
@@ -28,17 +32,17 @@ export function invoiceLines(invoice, reading) {
     { label: 'Tiền phòng', detail: '', amount: invoice.roomCharge },
     {
       label: 'Tiền điện',
-      detail: usageNote(invoice.electricityUsage, invoice.electricityRate, 'kWh', reading?.electricityOld, reading?.electricityNew),
+      detail: carried ? carriedDetail : usageNote(invoice.electricityUsage, invoice.electricityRate, 'kWh', reading?.electricityOld, reading?.electricityNew),
       amount: invoice.electricityCharge,
     },
     {
       label: 'Tiền nước',
-      detail: usageNote(invoice.waterUsage, invoice.waterRate, 'm³', reading?.waterOld, reading?.waterNew),
+      detail: carried ? carriedDetail : usageNote(invoice.waterUsage, invoice.waterRate, 'm³', reading?.waterOld, reading?.waterNew),
       amount: invoice.waterCharge,
     },
     { label: 'Internet', detail: '', amount: invoice.internetCharge },
     { label: 'Rác, vệ sinh', detail: '', amount: invoice.trashCharge },
-    { label: 'Phí khác', detail: invoice.note || '', amount: invoice.otherCharge },
+    { label: 'Phí khác', detail: carried ? withoutCarriedNote(invoice.note) : invoice.note || '', amount: invoice.otherCharge },
   ];
 }
 

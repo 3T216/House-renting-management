@@ -17,6 +17,9 @@ export const STATUS_LABELS = {
   CANCELLED: 'Đã hủy',
 };
 
+// Ghi chú tự thêm vào hóa đơn khi điện nước của tháng đã tính ở hóa đơn của hợp đồng trước cùng phòng.
+export const USAGE_CARRIED_NOTE = 'Điện nước tháng này đã tính ở hợp đồng trước của phòng';
+
 export const METHOD_LABELS = {
   CASH: 'Tiền mặt',
   BANK_TRANSFER: 'Chuyển khoản',
@@ -62,6 +65,55 @@ export const invoiceRates = (invoice) => ({
   trashRate: invoice.trashCharge,
 });
 
+const hasUsage = (invoice) => invoice.electricityUsage > 0 || invoice.waterUsage > 0;
+
+// Hóa đơn này không tính điện nước vì công tơ có chạy mà số tiêu thụ ghi trên hóa đơn bằng 0:
+// lượng điện nước của kỳ đã nằm ở hóa đơn của hợp đồng trước cùng phòng.
+export function isUsageCarried(invoice, reading) {
+  if (!reading || hasUsage(invoice)) return false;
+  return usageBetween(reading.electricityOld, reading.electricityNew) > 0 || usageBetween(reading.waterOld, reading.waterNew) > 0;
+}
+
+// Ghi chú của hóa đơn không kèm câu tự thêm về điện nước (câu đó đã hiện ở dòng điện nước).
+export function withoutCarriedNote(note) {
+  if (!note) return '';
+  return note.replace(USAGE_CARRIED_NOTE, '').replace(/^[.\s]+|[.\s]+$/g, '');
+}
+
+const appendCarriedNote = (note) => (note ? `${note.replace(/[.\s]+$/, '')}. ${USAGE_CARRIED_NOTE}` : USAGE_CARRIED_NOTE);
+
+// Hóa đơn chưa hủy của hợp đồng khác cùng phòng, cùng kỳ (khách cũ đã trả phòng giữa tháng, khách mới vào).
+export function findOtherContractInvoice(client, { roomId, month, year, contractId }) {
+  return client.invoice.findFirst({
+    where: { roomId, month, year, contractId: { not: contractId }, status: { not: 'CANCELLED' } },
+    select: { id: true, electricityUsage: true, waterUsage: true },
+    orderBy: { id: 'asc' },
+  });
+}
+
+// Hóa đơn đang giữ điện nước của kỳ mà hóa đơn của hợp đồng khác đã dựa vào (không tính điện nước vì đã tính ở đây)
+// thì không hủy được: hủy đi là lượng điện nước của kỳ không còn ai phải trả.
+export async function assertNoInvoiceDependsOn(client, invoice) {
+  if (!hasUsage(invoice)) return;
+  const dependent = await client.invoice.findFirst({
+    where: {
+      roomId: invoice.roomId,
+      month: invoice.month,
+      year: invoice.year,
+      contractId: { not: invoice.contractId },
+      status: { not: 'CANCELLED' },
+      electricityUsage: 0,
+      waterUsage: 0,
+    },
+    select: { id: true },
+  });
+  if (dependent) {
+    throw conflict(
+      `Không hủy được hóa đơn này: hóa đơn tháng ${periodLabel(invoice.month, invoice.year)} của khách thuê sau cùng phòng đang không tính điện nước vì đã tính ở đây. Hãy hủy hóa đơn đó trước.`
+    );
+  }
+}
+
 // Lập (hoặc lập lại hóa đơn đã hủy) cho phòng trong kỳ. Ném lỗi nghiệp vụ nếu không lập được.
 export async function createInvoiceForRoom(client, { roomId, month, year, overrides = {}, actorId }) {
   const room = await client.room.findUnique({ where: { id: roomId } });
@@ -85,11 +137,15 @@ export async function createInvoiceForRoom(client, { roomId, month, year, overri
     throw conflict(`Hóa đơn tháng ${periodLabel(month, year)} của phòng ${room.roomCode} đã được tạo trước đó.`);
   }
 
+  // Một kỳ chỉ có một lần ghi số cho cả phòng. Hợp đồng trước đã có hóa đơn kỳ này thì điện nước của kỳ
+  // đã tính ở đó, hóa đơn sau không tính lại; phần dùng sau lần ghi số sẽ vào kỳ kế tiếp.
+  const alreadyBilled = await findOtherContractInvoice(client, { roomId, month, year, contractId: contract.id });
+
   const settings = await getSettings(client);
   const figures = calculateInvoice({
     roomCharge: overrides.roomCharge ?? contract.monthlyRent,
-    electricityUsage: usageBetween(reading.electricityOld, reading.electricityNew),
-    waterUsage: usageBetween(reading.waterOld, reading.waterNew),
+    electricityUsage: alreadyBilled ? 0 : usageBetween(reading.electricityOld, reading.electricityNew),
+    waterUsage: alreadyBilled ? 0 : usageBetween(reading.waterOld, reading.waterNew),
     electricityRate: settings.electricityRate,
     waterRate: settings.waterRate,
     internetCharge: overrides.internetCharge ?? settings.internetRate,
@@ -97,7 +153,7 @@ export async function createInvoiceForRoom(client, { roomId, month, year, overri
     otherCharge: overrides.otherCharge ?? 0,
   });
   const dueDate = overrides.dueDate ?? defaultDueDate(month, year);
-  const note = overrides.note ?? null;
+  const note = alreadyBilled ? appendCarriedNote(overrides.note) : overrides.note ?? null;
 
   let invoice;
   try {

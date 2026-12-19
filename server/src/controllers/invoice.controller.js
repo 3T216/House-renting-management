@@ -6,7 +6,7 @@ import { forbidden, notFound } from '../lib/errors.js';
 import { isLandlord, TENANT_CONTACT, TENANT_WITH_ID_CARD } from '../services/access.js';
 import { totalWithOtherCharge } from '../services/billing.js';
 import {
-  buildPaymentInfo, createInvoiceForRoom, invoiceRates, presentInvoice, transitionInvoice,
+  assertNoInvoiceDependsOn, buildPaymentInfo, createInvoiceForRoom, invoiceRates, isUsageCarried, presentInvoice, transitionInvoice,
 } from '../services/invoices.js';
 import { formatMoney, notifyLandlords, notifyUser } from '../services/notify.js';
 import { createInvoicePdf } from '../services/pdf.js';
@@ -72,6 +72,7 @@ export const getInvoiceById = async (req, res) => {
     ...presentInvoice(invoice),
     utilityReading,
     rates: invoiceRates(invoice),
+    usageCarried: isUsageCarried(invoice, utilityReading),
     paymentInfo: buildPaymentInfo(settings, invoice, invoice.room.roomCode),
   });
 };
@@ -257,6 +258,9 @@ export const updateInvoice = async (req, res) => {
 
 export const cancelInvoice = async (req, res) => {
   const { id } = req.valid.params;
+  const invoice = await prisma.invoice.findUnique({ where: { id } });
+  if (!invoice) throw notFound(NOT_FOUND);
+  if (OPEN_INVOICE_STATUSES.includes(invoice.status)) await assertNoInvoiceDependsOn(prisma, invoice);
   const updated = await transitionInvoice(prisma, id, OPEN_INVOICE_STATUSES, { status: 'CANCELLED' }, { action: 'hủy hóa đơn' });
   return res.json({ message: 'Đã hủy hóa đơn.', invoice: presentInvoice(updated) });
 };
