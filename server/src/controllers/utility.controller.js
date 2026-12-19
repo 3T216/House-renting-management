@@ -1,113 +1,108 @@
 import prisma from '../prisma.js';
+import { contractCoversMonth, vnParts, vnPeriod } from '../lib/dates.js';
+import { notFound } from '../lib/errors.js';
+import { assertTenantRoom, isLandlord, liveContractFilter, tenantLiveContracts } from '../services/access.js';
+import { findPreviousReading, recordReading } from '../services/readings.js';
+import { syncStatuses } from '../services/statuses.js';
+
+// Điều kiện "từ kỳ của ngày bắt đầu thuê trở đi" cho một phòng: khách không xem số của người thuê trước.
+const sinceLease = ({ roomId, startDate }) => {
+  const { month, year } = vnParts(startDate);
+  return { roomId, OR: [{ year: { gt: year } }, { year, month: { gte: month } }] };
+};
 
 export const getReadings = async (req, res) => {
-  try {
-    const { month, year, roomId } = req.query;
-    const where = {};
+  const { month, year, roomId } = req.valid.query;
+  const filters = {};
+  if (month) filters.month = month;
+  if (year) filters.year = year;
+  if (roomId) filters.roomId = roomId;
 
-    if (month) where.month = parseInt(month);
-    if (year) where.year = parseInt(year);
-    if (roomId) where.roomId = parseInt(roomId);
-
-    const readings = await prisma.utilityReading.findMany({
-      where,
-      orderBy: [{ year: 'desc' }, { month: 'desc' }],
-      include: {
-        room: {
-          select: { roomCode: true, floor: true, status: true },
-        },
-      },
-    });
-
-    return res.json(readings);
-  } catch (error) {
-    console.error('Lỗi khi lấy chỉ số điện nước:', error);
-    return res.status(500).json({ message: 'Lỗi khi tải lịch sử chỉ số điện nước.' });
+  let where = filters;
+  if (!isLandlord(req.user)) {
+    const contracts = await tenantLiveContracts(prisma, req.user.id);
+    if (contracts.length === 0) return res.json([]);
+    where = { AND: [filters, { OR: contracts.map(sinceLease) }] };
   }
+
+  const readings = await prisma.utilityReading.findMany({
+    where,
+    orderBy: [{ year: 'desc' }, { month: 'desc' }],
+    include: { room: { select: { roomCode: true, floor: true, status: true } } },
+  });
+  return res.json(readings);
 };
 
 export const getLatestReading = async (req, res) => {
-  try {
-    const { roomId } = req.params;
+  const { roomId } = req.valid.params;
+  let where = { roomId };
 
-    const latest = await prisma.utilityReading.findFirst({
-      where: { roomId: parseInt(roomId) },
-      orderBy: [{ year: 'desc' }, { month: 'desc' }, { recordedAt: 'desc' }],
+  if (isLandlord(req.user)) {
+    if (!(await prisma.room.findUnique({ where: { id: roomId }, select: { id: true } }))) {
+      throw notFound('Không tìm thấy phòng trọ này.');
+    }
+  } else {
+    await assertTenantRoom(prisma, req.user, roomId);
+    const own = await prisma.contract.findFirst({
+      where: { roomId, tenantId: req.user.id, ...liveContractFilter },
+      select: { roomId: true, startDate: true },
     });
-
-    return res.json(latest || null);
-  } catch (error) {
-    console.error('Lỗi khi lấy chỉ số mới nhất:', error);
-    return res.status(500).json({ message: 'Lỗi khi tải chỉ số gần nhất.' });
+    where = sinceLease(own);
   }
+
+  const latest = await prisma.utilityReading.findFirst({
+    where,
+    orderBy: [{ year: 'desc' }, { month: 'desc' }, { recordedAt: 'desc' }],
+  });
+  return res.json(latest || null);
 };
 
-export const recordReading = async (req, res) => {
-  try {
-    const { roomId, month, year, electricityOld, electricityNew, waterOld, waterNew } = req.body;
+export const postReading = async (req, res) => {
+  const result = await prisma.$transaction((tx) => recordReading(tx, req.valid.body));
+  return res.status(result.created ? 201 : 200).json({
+    message: 'Ghi nhận chỉ số điện nước thành công!',
+    reading: result.reading,
+    consumption: result.consumption,
+  });
+};
 
-    if (!roomId || !month || !year || electricityOld === undefined || electricityNew === undefined || waterOld === undefined || waterNew === undefined) {
-      return res.status(400).json({ message: 'Vui lòng nhập đầy đủ các chỉ số điện và nước.' });
-    }
+// Từng phòng đang có người trong kỳ: đã ghi số chưa, đã có hóa đơn chưa, số kỳ trước.
+export const getUtilityStatus = async (req, res) => {
+  await syncStatuses();
+  const current = vnPeriod();
+  const month = req.valid.query.month ?? current.month;
+  const year = req.valid.query.year ?? current.year;
 
-    const eOld = parseFloat(electricityOld);
-    const eNew = parseFloat(electricityNew);
-    const wOld = parseFloat(waterOld);
-    const wNew = parseFloat(waterNew);
+  const contracts = await prisma.contract.findMany({
+    where: liveContractFilter,
+    include: { room: true, tenant: { select: { fullName: true } } },
+    orderBy: { room: { roomCode: 'asc' } },
+  });
 
-    if (eNew < eOld) {
-      return res.status(400).json({ message: 'Chỉ số điện mới không được nhỏ hơn chỉ số cũ!' });
-    }
-
-    if (wNew < wOld) {
-      return res.status(400).json({ message: 'Chỉ số nước mới không được nhỏ hơn chỉ số cũ!' });
-    }
-
-    // Kiểm tra xem đã có bản ghi cho phòng này trong tháng/năm đó chưa
-    const existing = await prisma.utilityReading.findFirst({
-      where: {
-        roomId: parseInt(roomId),
-        month: parseInt(month),
-        year: parseInt(year),
-      },
+  const rows = [];
+  for (const contract of contracts) {
+    const [reading, invoice, previous] = await Promise.all([
+      prisma.utilityReading.findUnique({ where: { roomId_month_year: { roomId: contract.roomId, month, year } } }),
+      prisma.invoice.findFirst({
+        where: { roomId: contract.roomId, month, year, status: { not: 'CANCELLED' } },
+        select: { id: true, status: true, totalAmount: true },
+      }),
+      findPreviousReading(prisma, contract.roomId, month, year),
+    ]);
+    rows.push({
+      roomId: contract.roomId,
+      roomCode: contract.room.roomCode,
+      floor: contract.room.floor,
+      contractId: contract.id,
+      tenantName: contract.tenant.fullName,
+      contractCoversMonth: contractCoversMonth(contract, month, year),
+      hasReading: Boolean(reading),
+      hasInvoice: Boolean(invoice),
+      reading,
+      previous,
+      invoice,
     });
-
-    let result;
-    if (existing) {
-      result = await prisma.utilityReading.update({
-        where: { id: existing.id },
-        data: {
-          electricityOld: eOld,
-          electricityNew: eNew,
-          waterOld: wOld,
-          waterNew: wNew,
-          recordedAt: new Date(),
-        },
-      });
-    } else {
-      result = await prisma.utilityReading.create({
-        data: {
-          roomId: parseInt(roomId),
-          month: parseInt(month),
-          year: parseInt(year),
-          electricityOld: eOld,
-          electricityNew: eNew,
-          waterOld: wOld,
-          waterNew: wNew,
-        },
-      });
-    }
-
-    return res.status(201).json({
-      message: 'Ghi nhận chỉ số điện nước thành công!',
-      reading: result,
-      consumption: {
-        electricityKwh: eNew - eOld,
-        waterM3: wNew - wOld,
-      },
-    });
-  } catch (error) {
-    console.error('Lỗi khi ghi chỉ số điện nước:', error);
-    return res.status(500).json({ message: 'Lỗi khi lưu chỉ số điện nước.' });
   }
+  rows.sort((a, b) => a.floor - b.floor || a.roomCode.localeCompare(b.roomCode));
+  return res.json(rows);
 };

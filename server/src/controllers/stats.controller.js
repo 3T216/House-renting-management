@@ -1,105 +1,133 @@
 import prisma from '../prisma.js';
+import { LIVE_CONTRACT_STATUSES, OUTSTANDING_INVOICE_STATUSES } from '../lib/constants.js';
+import { contractCoversMonth, vnDayNumber, vnPeriod } from '../lib/dates.js';
+import { buildMonthlyRevenue } from '../services/stats.js';
+import { buildRevenueWorkbook } from '../services/excel.js';
+import { syncStatuses } from '../services/statuses.js';
+import { monthBounds, yearBounds } from './expense.controller.js';
+
+const sum = (list, pick) => list.reduce((total, item) => total + pick(item), 0);
+const EXPIRY_WARNING_DAYS = 30;
 
 export const getDashboardStats = async (req, res) => {
-  try {
-    const totalRooms = await prisma.room.count();
-    const rentedRooms = await prisma.room.count({ where: { status: 'RENTED' } });
-    const vacantRooms = await prisma.room.count({ where: { status: 'VACANT' } });
-    const maintenanceRooms = await prisma.room.count({ where: { status: 'MAINTENANCE' } });
+  await syncStatuses();
+  const current = vnPeriod();
+  const month = req.valid.query.month ?? current.month;
+  const year = req.valid.query.year ?? current.year;
 
-    const occupancyRate = totalRooms > 0 ? Math.round((rentedRooms / totalRooms) * 100) : 0;
+  const [rooms, periodInvoices, outstanding, periodExpenses, liveContracts, readings, pendingApprovalsCount, overdueInvoicesCount, pendingFeedbacksCount] =
+    await Promise.all([
+      prisma.room.groupBy({ by: ['status'], _count: { _all: true } }),
+      prisma.invoice.findMany({ where: { month, year, status: { not: 'CANCELLED' } }, select: { totalAmount: true, status: true } }),
+      prisma.invoice.findMany({ where: { status: { in: OUTSTANDING_INVOICE_STATUSES } }, select: { totalAmount: true } }),
+      prisma.expense.findMany({ where: { spentAt: monthBounds(month, year) }, select: { amount: true, category: true } }),
+      prisma.contract.findMany({
+        where: { status: { in: LIVE_CONTRACT_STATUSES } },
+        include: { room: { select: { roomCode: true } }, tenant: { select: { fullName: true } } },
+      }),
+      prisma.utilityReading.findMany({ where: { month, year }, select: { roomId: true } }),
+      prisma.invoice.count({ where: { status: 'PENDING_APPROVAL' } }),
+      prisma.invoice.count({ where: { status: 'OVERDUE' } }),
+      prisma.feedback.count({ where: { status: 'PENDING' } }),
+    ]);
 
-    const now = new Date();
-    const currentMonth = now.getMonth() + 1;
-    const currentYear = now.getFullYear();
+  const byStatus = Object.fromEntries(rooms.map((r) => [r.status, r._count._all]));
+  const count = (status) => byStatus[status] || 0;
+  // Phòng ngừng sử dụng không tính vào tổng và tỷ lệ lấp đầy
+  const total = Object.values(byStatus).reduce((a, b) => a + b, 0) - count('INACTIVE');
+  const rented = count('RENTED');
 
-    // Hóa đơn tháng hiện tại
-    const currentMonthInvoices = await prisma.invoice.findMany({
-      where: { month: currentMonth, year: currentYear },
-    });
+  const totalCollectedThisMonth = sum(periodInvoices.filter((i) => i.status === 'PAID'), (i) => i.totalAmount);
+  const totalExpensesThisMonth = sum(periodExpenses, (e) => e.amount);
+  const expensesByCategory = {};
+  for (const e of periodExpenses) expensesByCategory[e.category] = (expensesByCategory[e.category] || 0) + e.amount;
 
-    const totalInvoicedThisMonth = currentMonthInvoices.reduce((sum, inv) => sum + inv.totalAmount, 0);
-    const totalCollectedThisMonth = currentMonthInvoices
-      .filter((inv) => inv.status === 'PAID')
-      .reduce((sum, inv) => sum + inv.totalAmount, 0);
+  const recorded = new Set(readings.map((r) => r.roomId));
+  const roomsMissingReadings = liveContracts
+    .filter((c) => contractCoversMonth(c, month, year) && !recorded.has(c.roomId))
+    .map((c) => ({ roomId: c.roomId, roomCode: c.room.roomCode, tenantName: c.tenant.fullName }))
+    .sort((a, b) => a.roomCode.localeCompare(b.roomCode));
 
-    // Toàn bộ công nợ chưa trả (UNPAID + OVERDUE)
-    const allUnpaidInvoices = await prisma.invoice.findMany({
-      where: { status: { in: ['UNPAID', 'OVERDUE', 'PENDING_APPROVAL'] } },
-    });
-    const totalOutstandingDebt = allUnpaidInvoices.reduce((sum, inv) => sum + inv.totalAmount, 0);
+  // Hợp đồng hết hạn trong 30 ngày tới, kèm hợp đồng đã quá hạn mà khách vẫn ở (cần gia hạn hoặc trả phòng)
+  const today = vnDayNumber(new Date());
+  const expiringContracts = liveContracts
+    .map((c) => ({
+      id: c.id,
+      roomId: c.roomId,
+      roomCode: c.room.roomCode,
+      tenantName: c.tenant.fullName,
+      status: c.status,
+      endDate: c.endDate,
+      daysLeft: vnDayNumber(c.endDate) - today,
+    }))
+    .filter((c) => c.daysLeft <= EXPIRY_WARNING_DAYS)
+    .sort((a, b) => a.daysLeft - b.daysLeft);
 
-    const pendingApprovalsCount = await prisma.invoice.count({
-      where: { status: 'PENDING_APPROVAL' },
-    });
-
-    const pendingFeedbacksCount = await prisma.feedback.count({
-      where: { status: 'PENDING' },
-    });
-
-    return res.json({
-      rooms: {
-        total: totalRooms,
-        rented: rentedRooms,
-        vacant: vacantRooms,
-        maintenance: maintenanceRooms,
-        occupancyRate,
-      },
-      finance: {
-        currentMonth,
-        currentYear,
-        totalInvoicedThisMonth,
-        totalCollectedThisMonth,
-        totalOutstandingDebt,
-      },
-      alerts: {
-        pendingApprovalsCount,
-        pendingFeedbacksCount,
-      },
-    });
-  } catch (error) {
-    console.error('Lỗi khi lấy thống kê dashboard:', error);
-    return res.status(500).json({ message: 'Lỗi khi tải dữ liệu thống kê.' });
-  }
+  return res.json({
+    period: { month, year },
+    rooms: {
+      total,
+      rented,
+      vacant: count('VACANT'),
+      maintenance: count('MAINTENANCE'),
+      inactive: count('INACTIVE'),
+      occupancyRate: total > 0 ? Math.round((rented / total) * 100) : 0,
+    },
+    finance: {
+      currentMonth: month,
+      currentYear: year,
+      totalInvoicedThisMonth: sum(periodInvoices, (i) => i.totalAmount),
+      totalCollectedThisMonth,
+      totalOutstandingDebt: sum(outstanding, (i) => i.totalAmount),
+      totalExpensesThisMonth,
+      profitThisMonth: totalCollectedThisMonth - totalExpensesThisMonth,
+      expensesByCategory,
+    },
+    alerts: { pendingApprovalsCount, pendingFeedbacksCount, overdueInvoicesCount },
+    roomsMissingReadings,
+    expiringContracts,
+  });
 };
+
+async function loadYear(year) {
+  const [invoices, expenses] = await Promise.all([
+    prisma.invoice.findMany({
+      where: { year },
+      orderBy: [{ month: 'asc' }, { room: { roomCode: 'asc' } }],
+      include: { room: { select: { roomCode: true } }, contract: { select: { tenant: { select: { fullName: true } } } } },
+    }),
+    prisma.expense.findMany({
+      where: { spentAt: yearBounds(year) },
+      orderBy: { spentAt: 'asc' },
+      include: { room: { select: { roomCode: true } } },
+    }),
+  ]);
+  return { invoices, expenses };
+}
 
 export const getRevenueStats = async (req, res) => {
-  try {
-    // Lấy tất cả hóa đơn đã thanh toán để tổng hợp theo tháng
-    const invoices = await prisma.invoice.findMany({
-      orderBy: [{ year: 'asc' }, { month: 'asc' }],
-    });
-
-    const monthlyMap = {};
-
-    invoices.forEach((inv) => {
-      const key = `${inv.month}/${inv.year}`;
-      if (!monthlyMap[key]) {
-        monthlyMap[key] = {
-          label: `T${inv.month}/${inv.year}`,
-          month: inv.month,
-          year: inv.year,
-          roomRevenue: 0,
-          utilityRevenue: 0,
-          totalRevenue: 0,
-          unpaidAmount: 0,
-        };
-      }
-
-      if (inv.status === 'PAID') {
-        const utilAmount = inv.electricityCharge + inv.waterCharge + inv.internetCharge + inv.trashCharge + inv.otherCharge;
-        monthlyMap[key].roomRevenue += inv.roomCharge;
-        monthlyMap[key].utilityRevenue += utilAmount;
-        monthlyMap[key].totalRevenue += inv.totalAmount;
-      } else {
-        monthlyMap[key].unpaidAmount += inv.totalAmount;
-      }
-    });
-
-    const chartData = Object.values(monthlyMap);
-    return res.json(chartData);
-  } catch (error) {
-    console.error('Lỗi khi lấy dữ liệu biểu đồ doanh thu:', error);
-    return res.status(500).json({ message: 'Lỗi khi tải dữ liệu doanh thu.' });
-  }
+  await syncStatuses();
+  const year = req.valid.query.year ?? vnPeriod().year;
+  const { invoices, expenses } = await loadYear(year);
+  return res.json(buildMonthlyRevenue({ year, invoices, expenses }));
 };
+
+export const exportRevenue = async (req, res) => {
+  await syncStatuses();
+  const year = req.valid.query.year ?? vnPeriod().year;
+  const { invoices, expenses } = await loadYear(year);
+  const buffer = await buildRevenueWorkbook({
+    year,
+    months: buildMonthlyRevenue({ year, invoices, expenses }),
+    invoices: invoices.filter((i) => i.status !== 'CANCELLED'),
+    expenses,
+  });
+
+  res.set({
+    'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'Content-Disposition': `attachment; filename="bao-cao-doanh-thu-${year}.xlsx"`,
+    'Cache-Control': 'private, no-store',
+  });
+  return res.send(buffer);
+};
+
