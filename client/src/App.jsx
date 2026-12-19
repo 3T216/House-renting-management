@@ -19,6 +19,10 @@ const Contracts = lazy(() => import('./pages/landlord/Contracts'));
 const Utilities = lazy(() => import('./pages/landlord/Utilities'));
 const Invoices = lazy(() => import('./pages/landlord/Invoices'));
 const Feedbacks = lazy(() => import('./pages/landlord/Feedbacks'));
+const Tenants = lazy(() => import('./pages/landlord/Tenants'));
+const Expenses = lazy(() => import('./pages/landlord/Expenses'));
+const Announcements = lazy(() => import('./pages/landlord/Announcements'));
+const Settings = lazy(() => import('./pages/landlord/Settings'));
 const TenantPortal = lazy(() => import('./pages/tenant/TenantPortal'));
 const Profile = lazy(() => import('./pages/Profile'));
 
@@ -30,6 +34,10 @@ const PAGE_TITLES = {
   '/landlord/utilities': 'Ghi Nhận Chỉ Số Điện Nước',
   '/landlord/invoices': 'Hóa Đơn & Thu Tiền Phòng',
   '/landlord/feedbacks': 'Hộp Thư Tiếp Nhận Sự Cố',
+  '/landlord/tenants': 'Quản Lý Khách Thuê',
+  '/landlord/expenses': 'Chi Phí Vận Hành',
+  '/landlord/announcements': 'Thông Báo Khu Trọ',
+  '/landlord/settings': 'Cài Đặt Đơn Giá & Tài Khoản',
   '/tenant/portal': 'Cổng Thông Tin Người Thuê',
   '/tenant/invoices': 'Hóa Đơn Của Tôi & Quét Mã QR',
   '/tenant/feedbacks': 'Báo Cáo Sự Cố & Hỏng Hóc',
@@ -143,6 +151,10 @@ function AppRoutes() {
             <Route path="/landlord/utilities" element={<Utilities />} />
             <Route path="/landlord/invoices" element={<Invoices />} />
             <Route path="/landlord/feedbacks" element={<Feedbacks />} />
+            <Route path="/landlord/tenants" element={<Tenants />} />
+            <Route path="/landlord/expenses" element={<Expenses />} />
+            <Route path="/landlord/announcements" element={<Announcements />} />
+            <Route path="/landlord/settings" element={<Settings />} />
           </Route>
 
           {/* Tenant Routes */}
