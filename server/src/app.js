@@ -35,7 +35,7 @@ function serveClient(app) {
   const indexFile = path.join(dist, 'index.html');
   if (!fs.existsSync(indexFile)) {
     console.warn(`Chưa có ${indexFile}: chạy "npm run build" để build giao diện. API vẫn hoạt động bình thường.`);
-    return;
+    return false;
   }
   app.use(
     express.static(dist, {
@@ -50,6 +50,7 @@ function serveClient(app) {
     res.setHeader('Cache-Control', 'no-cache');
     res.sendFile(indexFile);
   });
+  return true;
 }
 
 // Tạo ứng dụng Express nhưng không mở cổng, để máy chủ thật (server.js)
@@ -87,8 +88,9 @@ export function createApp() {
   app.use('/api/stats', statsRoutes);
   app.use('/api', notFoundHandler);
 
-  if (isProduction()) serveClient(app);
-  else app.use(notFoundHandler);
+  // Không có giao diện để phục vụ (không phải production, hoặc chưa build) thì đường dẫn lạ trả 404 JSON
+  const servingClient = isProduction() && serveClient(app);
+  if (!servingClient) app.use(notFoundHandler);
 
   app.use(errorHandler);
   return app;
