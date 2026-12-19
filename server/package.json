@@ -24,12 +24,12 @@
     "jsonwebtoken": "^9.0.2",
     "multer": "^2.5.0",
     "pdfkit": "^0.21.0",
+    "prisma": "^6.4.1",
     "write-excel-file": "^4.1.20",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "fontkit": "^3.1.1",
-    "prisma": "^6.4.1"
+    "fontkit": "^3.1.1"
   },
   "overrides": {
     "effect": "^3.22.6",
