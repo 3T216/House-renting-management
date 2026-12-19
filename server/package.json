@@ -4,10 +4,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "nodemon src/app.js",
-    "start": "node src/app.js",
-    "db:migrate": "prisma migrate dev --name init",
-    "db:push": "prisma db push",
+    "dev": "node --watch src/server.js",
+    "start": "node src/server.js",
+    "db:deploy": "prisma migrate deploy",
+    "db:migrate": "prisma migrate dev",
+    "db:reset": "prisma migrate reset --force --skip-seed",
     "db:seed": "node prisma/seed.js",
     "db:studio": "prisma studio",
     "db:generate": "prisma generate"
@@ -18,11 +19,16 @@
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
-    "jsonwebtoken": "^9.0.2",
-    "multer": "^1.4.5-lts.1"
+    "jsonwebtoken": "^9.0.2"
   },
   "devDependencies": {
-    "nodemon": "^3.1.9",
     "prisma": "^6.4.1"
+  },
+  "overrides": {
+    "effect": "^3.22.6",
+    "deepmerge-ts": "^8.0.2"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }
