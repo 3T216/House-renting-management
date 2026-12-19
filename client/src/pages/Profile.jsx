@@ -43,10 +43,12 @@ export default function Profile() {
         const res = await api.get('/auth/me');
         const me = res.data;
         updateUser(me);
-        setFullName(me.fullName || '');
-        setPhone(me.phone || '');
-        setIdentityCard(me.identityCard || '');
-        setAvatarUrl(me.avatarUrl || '');
+        // Ô nào người dùng đã sửa trong lúc chờ thì giữ nguyên
+        const fill = (setter, key) => setter((cur) => (cur === (user?.[key] || '') ? me[key] || '' : cur));
+        fill(setFullName, 'fullName');
+        fill(setPhone, 'phone');
+        fill(setIdentityCard, 'identityCard');
+        fill(setAvatarUrl, 'avatarUrl');
       } catch (err) {
         toast.error(getErrorMessage(err, 'Không tải được thông tin cá nhân mới nhất.'));
       }
