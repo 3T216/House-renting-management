@@ -13,7 +13,7 @@ services:
     dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /api/health
-    autoDeploy: true
+    autoDeployTrigger: commit # đẩy mã lên nhánh đã nối là tự deploy
     envVars:
       - key: NODE_ENV
         value: production
