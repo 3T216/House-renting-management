@@ -2737,3 +2737,41 @@ button, input, select, textarea {
     gap: 14px;
   }
 }
+
+/* Biểu đồ điện nước trong hộp chi tiết phòng */
+.usage-charts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.usage-chart {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+}
+
+.usage-chart-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 8px;
+  margin-bottom: 8px;
+  font-size: 12px;
+}
+
+.usage-chart-head span {
+  color: var(--text-muted);
+}
+
+.usage-chart-box {
+  position: relative;
+  height: 140px;
+}
+
+@media (max-width: 480px) {
+  .usage-charts {
+    grid-template-columns: 1fr;
+  }
+}
