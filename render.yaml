@@ -1,23 +1,19 @@
 # Cấu hình đưa lên Render (render.com) bằng Blueprint: New > Blueprint, chọn kho mã này.
 # Render dựng ảnh từ Dockerfile ở gốc kho; máy chủ tự áp migration và nạp dữ liệu mẫu lúc khởi động.
 #
-# Cơ sở dữ liệu là tệp SQLite, ảnh biên lai là tệp ảnh: cả hai nằm trên ổ đĩa bền vững gắn vào /var/data.
-# Ổ đĩa bền vững chỉ có từ gói trả phí (starter trở lên). Gói free không có ổ đĩa, dữ liệu mất mỗi lần
-# khởi động lại hoặc triển khai lại. Có ổ đĩa thì chỉ chạy được một bản (không tự nhân bản).
+# Dùng gói free để demo: không có ổ đĩa bền vững, nên SQLite và ảnh biên lai trong /var/data mất mỗi lần
+# khởi động lại hoặc triển khai lại, rồi dữ liệu mẫu tự nạp lại (AUTO_SEED).
+# Muốn giữ dữ liệu thì đổi plan sang gói trả phí và thêm mục disk, xem docs/trien-khai.md.
 services:
   - type: web
     name: nha-tro
     runtime: docker
-    plan: starter
+    plan: free
     region: singapore # gần Việt Nam nhất
     dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /api/health
     autoDeploy: true
-    disk:
-      name: nha-tro-data
-      mountPath: /var/data
-      sizeGB: 1
     envVars:
       - key: NODE_ENV
         value: production

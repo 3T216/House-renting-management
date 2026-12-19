@@ -12,7 +12,7 @@ flowchart LR
     RD -->|"HTTP, cổng PORT"| EX["Express (Node 22)<br/>API và giao diện"]
     EX --> DB[("SQLite<br/>/var/data/house.db")]
     EX --> UP[("Ảnh biên lai<br/>/var/data/uploads/proofs")]
-    subgraph DISK["Ổ đĩa bền vững /var/data"]
+    subgraph DISK["Thư mục /var/data<br/>(bền vững khi có gắn ổ đĩa)"]
         DB
         UP
     end
@@ -110,23 +110,32 @@ Container chạy bằng người dùng `root`. Lý do: ổ đĩa bền vững c�
 
 1. Đẩy mã lên GitHub.
 2. Trên Render: **New, Blueprint**, chọn kho mã. Render đọc `render.yaml`.
-3. Bấm triển khai. Render dựng ảnh từ `Dockerfile`, gắn ổ đĩa `nha-tro-data` (1 GB) vào `/var/data`, tự sinh `JWT_SECRET`, và kiểm `/api/health` trước khi chuyển lưu lượng sang bản mới.
+3. Bấm triển khai. Render dựng ảnh từ `Dockerfile`, tự sinh `JWT_SECRET`, và kiểm `/api/health` trước khi chuyển lưu lượng sang bản mới.
 
 Nội dung chính của blueprint:
 
 | Mục | Giá trị | Vì sao |
 |---|---|---|
 | `runtime` | `docker` | Dùng đúng `Dockerfile` đã có |
-| `plan` | `starter` | Ổ đĩa bền vững chỉ có từ gói trả phí |
+| `plan` | `free` | Đủ cho bản demo, không mất tiền |
 | `region` | `singapore` | Gần Việt Nam nhất |
 | `healthCheckPath` | `/api/health` | Render biết bản mới đã sống |
-| `disk` | `nha-tro-data`, 1 GB, `/var/data` | Chứa SQLite và ảnh biên lai |
 | `JWT_SECRET` | `generateValue: true` | Render sinh chuỗi ngẫu nhiên lần đầu, giữ cố định về sau |
 | `AUTO_SEED`, `DEMO_MODE` | `"true"` | Bản demo cho người xem: có dữ liệu sẵn và nút đăng nhập nhanh |
 
 **Hạn chế cần biết:**
 
-- **Gói free không có ổ đĩa.** Dùng gói free thì SQLite và ảnh mất mỗi lần dịch vụ khởi động lại hoặc triển khai lại. Chỉ nên dùng để xem thử.
+- **Gói free không có ổ đĩa.** SQLite và ảnh mất mỗi lần dịch vụ khởi động lại hoặc triển khai lại, rồi dữ liệu mẫu tự nạp lại. Chỉ dùng để xem thử.
+- **Gói free tự ngủ** khi một lúc không có ai truy cập; lượt mở đầu tiên sau đó phải chờ khởi động lại. Trước giờ thuyết trình nên mở trang trước vài phút.
+- **Muốn giữ dữ liệu** thì đổi `plan` sang gói trả phí (`starter` trở lên) và thêm vào cùng cấp với `plan`:
+
+  ```yaml
+      disk:
+        name: nha-tro-data
+        mountPath: /var/data
+        sizeGB: 1
+  ```
+
 - **Có ổ đĩa thì chỉ chạy được một bản**, không tự nhân bản và triển khai lại sẽ ngắt vài giây. Với một khu trọ thì đủ; muốn nhiều bản phải đổi sang cơ sở dữ liệu máy chủ (PostgreSQL), việc này nằm ngoài phạm vi đồ án.
 - **Bản demo công khai có tài khoản mẫu mật khẩu ai cũng biết** (`admin@gmail.com` / `admin123`, khách `123456`). Dùng thật thì đặt `AUTO_SEED` và `DEMO_MODE` thành `"false"`, hoặc đổi mật khẩu ngay sau lần chạy đầu.
 
@@ -168,6 +177,6 @@ Mốc đo: 19/12/2026, máy Windows 11, Node 22.23.1 (và Node 20.20.2 cài tạ
 | Chạy theo bước của Dockerfile | Đạt | `npm ci --omit=dev`, `prisma generate`, rồi chạy `NODE_ENV=production` với cơ sở dữ liệu mới: migration tự áp, dữ liệu mẫu tự nạp, giao diện và `/rooms` (đường dẫn của SPA) trả HTML, đăng nhập, PDF hóa đơn và Excel báo cáo trả 200 |
 | Máy chủ khởi động thật | Đạt | `server/test/startup.test.js` chạy `node src/server.js` ở cổng thử, kiểm cả ca lỗi |
 | `docker build` và chạy ảnh trong Linux | `[CHƯA ĐO]` | Chưa có Docker dùng được. Phần mô phỏng trên chỉ chứng minh các lệnh trong Dockerfile đúng, không chứng minh ảnh dựng được |
-| Chạy trên Render thật (blueprint, ổ đĩa, health check) | `[CHƯA ĐO]` | Chưa có tài khoản để thử; `render.yaml` viết theo tài liệu của Render |
+| Chạy trên Render thật (blueprint, health check) | `[CHƯA ĐO]` | Chưa có tài khoản để thử; `render.yaml` viết theo tài liệu của Render |
 | GitHub Actions chạy thật | `[CHƯA ĐO]` | Chưa đẩy mã lên GitHub; chỉ mô phỏng các bước ở máy |
 | Container chạy `root` ghi được vào ổ đĩa Render | `[CHƯA ĐO]` | Lập luận từ tài liệu, chưa thử |
