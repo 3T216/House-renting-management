@@ -37,7 +37,7 @@ export default function TenantPicker({ tenants, value, onChange, disabled = fals
         <input
           type="search"
           className="form-input"
-          placeholder="Gõ tên, số điện thoại hoặc email để lọc"
+          placeholder="Gõ tên, SĐT hoặc email để lọc"
           aria-label="Lọc danh sách khách thuê"
           value={query}
           onChange={(e) => setQuery(e.target.value)}

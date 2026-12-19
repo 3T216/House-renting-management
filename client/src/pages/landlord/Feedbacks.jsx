@@ -245,7 +245,7 @@ export default function Feedbacks() {
               <Field label="Trạng thái xử lý" required>
                 <select value={newStatus} onChange={(e) => setNewStatus(e.target.value)} className="form-select">
                   <option value="PENDING">Chờ tiếp nhận</option>
-                  <option value="IN_PROGRESS">Đang xử lý (đã tiếp nhận hoặc hẹn thợ)</option>
+                  <option value="IN_PROGRESS">Đang xử lý (đã tiếp nhận)</option>
                   <option value="RESOLVED">Đã giải quyết xong</option>
                 </select>
               </Field>
