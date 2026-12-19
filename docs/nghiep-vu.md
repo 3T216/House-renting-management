@@ -300,6 +300,7 @@ Sau khi trả phòng, hợp đồng lưu `terminatedAt`, `damageFee`, `depositRe
 | Xóa phòng | Chỉ khi phòng chưa có hợp đồng, hóa đơn, điện nước, phản ánh; có rồi thì chuyển sang "Ngừng sử dụng" |
 | Số liệu thống kê | Doanh thu tính theo **tháng của hóa đơn** (không phải ngày thu tiền); chi phí tính theo ngày chi; lợi nhuận = doanh thu đã thu trừ chi phí |
 | Hợp đồng sắp hết hạn | Dashboard cảnh báo hợp đồng còn tối đa 30 ngày, kèm hợp đồng đã quá hạn mà khách vẫn ở |
+| Dashboard khi chọn tháng cũ | Doanh thu, chi phí, lợi nhuận và danh sách phòng chưa ghi điện nước theo **tháng đã chọn**. Số phòng đang thuê, tỷ lệ lấp đầy, tổng nợ (hóa đơn chưa nộp, quá hạn và chờ duyệt) và hợp đồng sắp hết hạn luôn là số của **hôm nay**, vì hệ thống không lưu trạng thái phòng của các tháng trước. Giao diện có ghi chú nói rõ điều này |
 
 ## 8. Những chỗ hệ thống chưa làm (nói thẳng khi thuyết trình)
 

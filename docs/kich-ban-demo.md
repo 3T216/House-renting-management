@@ -2,6 +2,8 @@
 
 Kịch bản đi hết một vòng của khu trọ, dùng khi thuyết trình.
 Trước khi demo, chạy `npm run db:reset` để dữ liệu mẫu tính lại theo ngày hôm nay, rồi `npm run dev`.
+Tắt máy chủ đang chạy trước khi `db:reset`: trên Windows lệnh dừng với lỗi `EBUSY` vì tệp dữ liệu đang mở (xem [`chay-local.md`](chay-local.md#13-sự-cố-thường-gặp)).
+Demo trên bản Render thì làm theo [danh sách kiểm trước buổi bảo vệ](trien-khai.md#11-danh-sách-kiểm-trước-buổi-bảo-vệ).
 
 ## Chuẩn bị
 
@@ -42,5 +44,6 @@ Trước khi demo, chạy `npm run db:reset` để dữ liệu mẫu tính lại
 | Vì sao không xóa được phòng đã từng cho thuê? | Để giữ lịch sử hợp đồng và hóa đơn. Phòng đó chuyển sang "Ngừng sử dụng". |
 | Khách cũ ra, khách mới vào cùng tháng thì điện nước tính thế nào? | Chỉ tính một lần, ở hóa đơn của khách cũ. Phần dùng sau lần ghi số sẽ vào tháng sau. |
 | Hệ thống có tự biết tiền đã vào tài khoản không? | Chưa. Chủ trọ đối chiếu rồi duyệt tay. |
+| Khách vào giữa tháng thì tính tiền phòng thế nào? | Theo số ngày ở trong tháng, tính cả ngày vào, làm tròn tới nghìn đồng. Internet và rác là khoản cố định, không chia theo ngày. Tháng cuối thì chủ trọ nhập số ngày ở khi lập hóa đơn. |
 
 Quy tắc chi tiết nằm trong [`nghiep-vu.md`](nghiep-vu.md).
