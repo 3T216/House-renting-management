@@ -74,19 +74,7 @@ export default function Topbar({
     }
   };
 
-  // Nút chuyển đổi nhanh tài khoản thử nghiệm (chỉ hiện khi máy chủ bật DEMO_MODE)
-  const handleQuickSwitch = async (targetEmail, targetPassword) => {
-    try {
-      const res = await api.post('/auth/login', {
-        email: targetEmail,
-        password: targetPassword,
-      });
-      login(res.data.token, res.data.user);
-      window.location.href = res.data.user.role === 'LANDLORD' ? '/landlord/dashboard' : '/tenant/portal';
-    } catch (err) {
-      toast.error(getErrorMessage(err, 'Không thể chuyển tài khoản demo.'));
-    }
-  };
+  
 
   const today = new Date().toLocaleDateString('vi-VN', {
     weekday: 'long',
@@ -117,29 +105,7 @@ export default function Topbar({
       </div>
 
       <div className="topbar-right">
-        {/* Nút Demo Switcher */}
-        {demoMode && (user?.role === 'LANDLORD' ? (
-          <button
-            type="button"
-            onClick={() => handleQuickSwitch('hoang.nam@gmail.com', '123456')}
-            className="btn btn-secondary btn-sm topbar-switch"
-            title="Chuyển sang giao diện Người thuê phòng P101"
-            aria-label="Chuyển sang Khách thuê (P101)"
-          >
-            <RefreshCw size={14} /> <span className="topbar-switch-label">Chuyển sang Khách thuê (P101)</span>
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() => handleQuickSwitch('admin@gmail.com', 'admin123')}
-            className="btn btn-primary btn-sm topbar-switch"
-            title="Chuyển sang giao diện Chủ trọ Quản lý"
-            aria-label="Chuyển sang Chủ trọ (Admin)"
-          >
-            <RefreshCw size={14} /> <span className="topbar-switch-label">Chuyển sang Chủ trọ (Admin)</span>
-          </button>
-        ))}
-
+        
         {/* Chuông thông báo */}
         <div className="notif-wrapper" ref={notifRef}>
           <button
