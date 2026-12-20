@@ -989,7 +989,10 @@ button, input, select, textarea {
     bottom: 0;
     left: 0;
     width: min(280px, 85vw);
-    height: auto;
+    height: 100vh;
+    height: 100dvh;
+    align-self: stretch;
+    overflow: hidden;
     transform: translateX(-100%);
     visibility: hidden;
     box-shadow: var(--shadow-xl);
@@ -2773,5 +2776,25 @@ button, input, select, textarea {
 @media (max-width: 480px) {
   .usage-charts {
     grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 900px) {
+  .sidebar-header,
+  .sidebar-footer,
+  .sidebar-nav > * {
+    flex-shrink: 0;
+  }
+
+  .sidebar-nav {
+    flex: 1 1 0px;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
+
+  .sidebar-footer {
+    padding-bottom: calc(
+      16px + env(safe-area-inset-bottom, 0px)
+    );
   }
 }
