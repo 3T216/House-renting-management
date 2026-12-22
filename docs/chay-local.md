@@ -709,7 +709,7 @@ Chỉ có **một** tài khoản chủ trọ: lệnh tạo mới (`--email`, `--
 
 ## 14. Đã thử gì, chưa thử gì
 
-Mốc kiểm: 19/12/2026, máy Windows 11, Node 22.23.1, npm 10.9.8, Git 2.52.0, mã chạy ở commit `3c297fe` (sau đó có thêm vài bản sửa giao diện và lệnh npm, đã thử riêng), trên một bản clone mới làm lại từ đầu sau khi tài liệu được commit.
+Mốc kiểm: 19/12/2026, máy Windows 11, Node 22.23.1, npm 10.9.8, Git 2.52.0, mã chạy ở commit `3095bd9` (sau đó có thêm vài bản sửa giao diện và lệnh npm, đã thử riêng), trên một bản clone mới làm lại từ đầu sau khi tài liệu được commit.
 Bản clone lấy từ cây làm việc cục bộ thay vì từ GitHub, nên lệnh `git clone` với địa chỉ GitHub trong mục 2 chưa chạy lại bằng đường mạng.
 
 **Đã chạy thật trên máy đó và thấy đúng như tài liệu:**

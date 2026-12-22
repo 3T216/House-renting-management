@@ -272,7 +272,7 @@ Máy chủ đang chạy tại http://localhost:10000 (production)
 
 Sau đó trạng thái lần deploy chuyển thành **Live** ([Your first Render deploy](https://render.com/docs/your-first-deploy)).
 Các dòng trên là dòng thật của ảnh Docker chạy ở GitHub Actions (cổng 5000 ở đó, 10000 trên Render) `[CHƯA ĐO]` trên Render thật.
-Thời gian dựng lần đầu trên Render chưa đo: bên GitHub Actions cả job dựng và chạy thử mất khoảng 44 giây.
+Thời gian dựng lần đầu trên Render chưa đo: bên GitHub Actions cả job dựng và chạy thử mất khoảng 50 giây.
 
 Render chỉ coi bản mới là sống khi `/api/health` trả mã 2xx hoặc 3xx trong 5 giây, và chờ tối đa 15 phút, quá thời gian đó thì hủy lần deploy; bản cũ (nếu có) vẫn chạy tiếp ([tài liệu health check](https://render.com/docs/health-checks)).
 Log được giữ 7 ngày với workspace gói Hobby ([tài liệu log](https://render.com/docs/logging)).
@@ -638,7 +638,7 @@ Quyền của workflow chỉ là đọc mã (`contents: read`).
 `npm test` không cần tệp `.env` và không đụng `server/prisma/dev.db`: mỗi tệp test chạy trong một tiến trình riêng với một cơ sở dữ liệu SQLite tạm tạo từ migration.
 
 Xem kết quả: tab **Actions** của kho trên GitHub, hoặc `gh run list` nếu đã cài GitHub CLI.
-Lượt chạy ngày 19/12/2026 trên commit `3c297fe` (`ci: build the Docker image and smoke-test it end to end`): cả năm job đạt, trong đó job Docker mất 44 giây và in `Hóa đơn trước 16, sau khởi động lại 16` ([lượt chạy 50452998117](https://github.com/3T216/House-renting-management/actions/runs/50452998117)).
+Lượt chạy ngày 22/12/2026 trên commit `0fffd8a`: cả năm job đạt, trong đó job Docker mất 50 giây và xác nhận số hóa đơn trước và sau khi khởi động lại bằng nhau ([lượt chạy 51062926876](https://github.com/3T216/House-renting-management/actions/runs/51062926876)).
 
 ## 10. Vận hành
 
@@ -734,14 +734,14 @@ Những điều tài liệu **không** nói rõ, nên chưa chắc: Blueprint đ
 
 ## 13. Đã kiểm chứng gì, chưa kiểm chứng gì
 
-Mốc đo: 19/12/2026, máy Windows 11, Node 22.23.1, npm 10.9.8, mã chạy ở commit `3c297fe` (sau đó có thêm vài bản sửa giao diện, đã bấm thử riêng trên trình duyệt).
+Mốc đo: 19/12/2026, máy Windows 11, Node 22.23.1, npm 10.9.8, mã chạy ở commit `3095bd9` (sau đó có thêm vài bản sửa giao diện, đã bấm thử riêng trên trình duyệt).
 Không dùng Docker trên máy này.
 
 | Hạng mục | Kết quả | Cách đo |
 |---|---|---|
 | Bộ test máy chủ | Đạt hết 205/205 | `npm test` trên bản clone mới, Node 22, khoảng 60 giây |
-| Test và build trên Node 20 và 22 | Đạt | GitHub Actions, lượt 50452998117 trên `3c297fe`: 2 job test, 2 job build đều xanh |
-| `docker build` và chạy ảnh trong Linux | **Đạt** trên GitHub Actions | Job "Ảnh Docker, dựng và chạy thử" xanh trong 44 giây: giao diện, đăng nhập, danh sách hóa đơn, PDF, `create-landlord --reset-password`, khởi động lại giữ dữ liệu (16 hóa đơn trước và sau). Trước đây mục này ghi `[CHƯA ĐO]`, nay đã đo |
+| Test và build trên Node 20 và 22 | Đạt | GitHub Actions, lượt 51062926876 trên `0fffd8a` (22/12/2026): 2 job test, 2 job build đều xanh |
+| `docker build` và chạy ảnh trong Linux | **Đạt** trên GitHub Actions | Job "Ảnh Docker, dựng và chạy thử" xanh trong 50 giây (cùng lượt trên): giao diện, đăng nhập, danh sách hóa đơn, PDF, `create-landlord --reset-password`, khởi động lại giữ dữ liệu (số hóa đơn trước và sau bằng nhau). Trước đây mục này ghi `[CHƯA ĐO]`, nay đã đo |
 | Docker trên máy Windows của người viết | `[CHƯA ĐO]` | Không dùng Docker ở máy này. Các lệnh `docker` trong tài liệu lấy từ `Dockerfile`, `README.md` và job CI |
 | Chạy `npm run setup`, `dev`, `build`, `start` trên bản clone mới | Đạt | Làm theo [`chay-local.md`](chay-local.md), xem mục 14 của tài liệu đó |
 | Migration không lệch với `schema.prisma` | Không có khác biệt | `prisma migrate diff` giữa cơ sở dữ liệu sau `migrate deploy` và schema (đo trước đó ngày 19/12/2026) |
