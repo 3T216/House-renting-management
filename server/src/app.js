@@ -71,6 +71,7 @@ export function createApp() {
   app.get('/api/health', (req, res) => {
     res.json({
       status: 'OK',
+      commit: process.env.RENDER_GIT_COMMIT || null,
       message: 'House Renting Management API is running smoothly!',
       timestamp: new Date().toISOString(),
     });
